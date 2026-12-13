@@ -1,4 +1,5 @@
 import { and, eq } from "drizzle-orm";
+import { formatDistanceToNow } from "date-fns";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -172,50 +173,64 @@ export default async function WatchPage({
 
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-8">
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0">
-          {video.status === "ready" && video.playbackUrl ? (
-            <VideoPlayer
-              src={video.playbackUrl}
-              poster={video.thumbnailUrl}
-              videoId={video.id}
-              trackProgress={Boolean(session)}
-              initialPositionSeconds={historyEntry?.positionSeconds ?? 0}
-              captions={captions}
-            />
-          ) : (
-            <div className="flex aspect-video w-full items-center justify-center rounded-lg bg-muted text-sm text-muted-foreground">
-              {video.status === "failed"
-                ? "This video could not be processed."
-                : "This video is still processing."}
-            </div>
-          )}
+          <div className="overflow-hidden rounded-xl border bg-black shadow-sm">
+            {video.status === "ready" && video.playbackUrl ? (
+              <VideoPlayer
+                src={video.playbackUrl}
+                poster={video.thumbnailUrl}
+                videoId={video.id}
+                trackProgress={Boolean(session)}
+                initialPositionSeconds={historyEntry?.positionSeconds ?? 0}
+                captions={captions}
+              />
+            ) : (
+              <div className="flex aspect-video w-full items-center justify-center bg-muted text-sm text-muted-foreground">
+                {video.status === "failed"
+                  ? "This video could not be processed."
+                  : "This video is still processing."}
+              </div>
+            )}
+          </div>
 
           {video.visibility === "public" ? (
             <ViewTracker videoId={video.id} />
           ) : null}
 
-          <h1 className="mt-5 text-xl font-semibold tracking-tight">
+          <h1 className="mt-5 text-balance text-xl font-semibold tracking-tight sm:text-2xl">
             {video.title}
           </h1>
 
-          <p className="mt-1 text-sm text-muted-foreground">
-            {views.toLocaleString("en-US")}{" "}
-            {views === 1 ? "view" : "views"}
+          <p className="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+            <span>
+              {views.toLocaleString("en-US")} {views === 1 ? "view" : "views"}
+            </span>
+            {video.publishedAt ? (
+              <>
+                <span aria-hidden className="size-1 rounded-full bg-current opacity-60" />
+                <span>
+                  {formatDistanceToNow(video.publishedAt, { addSuffix: true })}
+                </span>
+              </>
+            ) : null}
           </p>
 
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-y py-3">
             <div className="flex items-center gap-3">
-              <div className="flex size-10 items-center justify-center rounded-full bg-muted text-sm font-medium">
+              <Link
+                href={`/channel/${video.channel.handle}`}
+                className="flex size-10 items-center justify-center rounded-full bg-secondary text-sm font-semibold text-secondary-foreground transition-colors hover:bg-accent"
+              >
                 {video.channel.name.slice(0, 1).toUpperCase()}
-              </div>
-              <div>
-                <a
+              </Link>
+              <div className="min-w-0">
+                <Link
                   href={`/channel/${video.channel.handle}`}
-                  className="text-sm font-medium hover:underline"
+                  className="block truncate text-sm font-semibold hover:text-primary"
                 >
                   {video.channel.name}
-                </a>
+                </Link>
                 <p className="text-xs text-muted-foreground">
                   @{video.channel.handle}
                 </p>
@@ -229,7 +244,7 @@ export default async function WatchPage({
               ) : null}
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <ReactionButtons
                 videoId={video.id}
                 initialReaction={viewerReaction}
@@ -251,13 +266,15 @@ export default async function WatchPage({
           </div>
 
           {video.description ? (
-            <p className="mt-5 whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">
-              {video.description}
-            </p>
+            <div className="mt-4 rounded-xl bg-muted/50 p-4">
+              <p className="whitespace-pre-wrap text-sm leading-relaxed text-foreground/90">
+                {video.description}
+              </p>
+            </div>
           ) : null}
 
           {seriesContext ? (
-            <div className="mt-5 rounded-lg border p-4">
+            <div className="mt-5 rounded-xl border bg-card p-4">
               <p className="text-xs uppercase tracking-wide text-muted-foreground">
                 Series
               </p>
@@ -300,7 +317,7 @@ export default async function WatchPage({
           ) : null}
 
           {activePlaylist ? (
-            <div className="mt-5 rounded-lg border p-4">
+            <div className="mt-5 rounded-xl border bg-card p-4">
               <p className="text-xs uppercase tracking-wide text-muted-foreground">
                 Playlist
               </p>
@@ -335,7 +352,7 @@ export default async function WatchPage({
           ) : null}
 
           {!activePlaylist && appearsIn.length > 0 ? (
-            <div className="mt-5 rounded-lg border p-4">
+            <div className="mt-5 rounded-xl border bg-card p-4">
               <p className="text-xs uppercase tracking-wide text-muted-foreground">
                 Appears in
               </p>

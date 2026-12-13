@@ -195,11 +195,14 @@ export default async function LibraryPage({
           </EmptyContent>
         </Empty>
       ) : (
-        <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {rows.map((video) => (
-            <Card key={video.id} className="overflow-hidden pt-0">
+            <Card
+              key={video.id}
+              className="overflow-hidden pt-0 transition-shadow hover:shadow-md"
+            >
               <Link href={`/watch/${video.id}`} className="block">
-                <div className="relative aspect-video w-full bg-muted">
+                <div className="relative aspect-video w-full overflow-hidden bg-muted">
                   {video.thumbnailUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
