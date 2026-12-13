@@ -31,20 +31,33 @@ export const metadata: Metadata = {
   title: "Studio",
 };
 
-export default async function StudioPage() {
+const RANGES = [7, 28, 90] as const;
+type Range = (typeof RANGES)[number];
+
+export default async function StudioPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ range?: string }>;
+}) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) {
     redirect("/auth/sign-in?redirectTo=/studio");
   }
 
+  const { range: rangeParam } = await searchParams;
+  const parsedRange = Number(rangeParam);
+  const range: Range = RANGES.includes(parsedRange as Range)
+    ? (parsedRange as Range)
+    : 28;
+
   const channel = await getOrCreateChannel(session.user.id, session.user.name);
   const [totals, stats, rawSeries] = await Promise.all([
-    getChannelTotals(channel.id),
+    getChannelTotals(channel.id, range),
     getStudioStats(channel.id),
-    getViewsOverTime(channel.id, 30),
+    getViewsOverTime(channel.id, range),
   ]);
 
-  const series = fillSeries(rawSeries, 30);
+  const series = fillSeries(rawSeries, range);
 
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-8">
@@ -52,10 +65,22 @@ export default async function StudioPage() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Studio</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Analytics for @{channel.handle} · last 30 days
+            Analytics for @{channel.handle} · last {range} days
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1 rounded-md border p-0.5">
+            {RANGES.map((option) => (
+              <Button
+                key={option}
+                asChild
+                variant={option === range ? "secondary" : "ghost"}
+                size="sm"
+              >
+                <Link href={`/studio?range=${option}`}>{option}d</Link>
+              </Button>
+            ))}
+          </div>
           <Button asChild variant="outline" size="sm">
             <Link href="/studio/series">Series</Link>
           </Button>
@@ -68,7 +93,7 @@ export default async function StudioPage() {
       <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
           icon={<Eye className="size-4" />}
-          label="Total views"
+          label={`Views (${range}d)`}
           value={totals.views}
         />
         <StatCard
@@ -96,9 +121,7 @@ export default async function StudioPage() {
               {formatWatchTime(totals.watchSeconds)}
             </p>
           </div>
-          <span className="text-xs text-muted-foreground">
-            across {totals.videos} video{totals.videos === 1 ? "" : "s"}
-          </span>
+          <span className="text-xs text-muted-foreground">last {range} days</span>
         </CardContent>
       </Card>
 

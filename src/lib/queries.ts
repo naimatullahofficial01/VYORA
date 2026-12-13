@@ -680,7 +680,16 @@ export async function getViewsOverTime(channelId: string, days = 30) {
     );
 }
 
-export async function getChannelTotals(channelId: string) {
+export async function getChannelTotals(channelId: string, days?: number) {
+  const since = days ? new Date(Date.now() - days * 24 * 60 * 60 * 1000) : null;
+
+  const viewsFilter = since
+    ? sql`and ${videoViews.viewedAt} >= ${since.toISOString()}`
+    : sql``;
+  const watchFilter = since
+    ? sql`and ${watchHistory.watchedAt} >= ${since.toISOString()}`
+    : sql``;
+
   const [totals] = await db
     .select({
       videos: sql<number>`(
@@ -690,7 +699,7 @@ export async function getChannelTotals(channelId: string) {
         select count(*)::int from ${videoViews}
         where ${videoViews.videoId} in (
           select ${videos.id} from ${videos} where ${videos.channelId} = ${channelId}
-        )
+        ) ${viewsFilter}
       )`,
       subscribers: sql<number>`(
         select count(*)::int from ${subscriptions}
@@ -706,11 +715,11 @@ export async function getChannelTotals(channelId: string) {
         select sum(${watchHistory.positionSeconds})::int from ${watchHistory}
         where ${watchHistory.videoId} in (
           select ${videos.id} from ${videos} where ${videos.channelId} = ${channelId}
-        )
+        ) ${watchFilter}
       ), 0)`,
     })
-    .from(videos)
-    .where(eq(videos.channelId, channelId))
+    .from(channels)
+    .where(eq(channels.id, channelId))
     .limit(1);
 
   return {
