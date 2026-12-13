@@ -1,5 +1,6 @@
 import { formatDistanceToNow } from "date-fns";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { PlayCircle } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 
@@ -33,7 +34,13 @@ function thumbnailSrcSet(url: string | null) {
   return THUMBNAIL_WIDTHS.map(([size, width]) => `${url}?size=${size} ${width}w`).join(", ");
 }
 
-export function VideoCard({ video }: { video: VideoCardData }) {
+export function VideoCard({
+  video,
+  action,
+}: {
+  video: VideoCardData;
+  action?: ReactNode;
+}) {
   const srcSet = thumbnailSrcSet(video.thumbnailUrl);
   return (
     <Card className="group overflow-hidden pt-0">
@@ -94,6 +101,7 @@ export function VideoCard({ video }: { video: VideoCardData }) {
             </p>
           ) : null}
         </div>
+        {action ? <div className="shrink-0">{action}</div> : null}
       </CardContent>
     </Card>
   );

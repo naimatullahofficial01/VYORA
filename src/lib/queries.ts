@@ -314,6 +314,24 @@ export async function listWatchHistory(userId: string, limit = 60) {
     .limit(limit);
 }
 
+export async function removeWatchHistoryEntry(userId: string, videoId: string) {
+  const deleted = await db
+    .delete(watchHistory)
+    .where(
+      and(eq(watchHistory.userId, userId), eq(watchHistory.videoId, videoId)),
+    )
+    .returning({ id: watchHistory.id });
+  return deleted.length > 0;
+}
+
+export async function clearWatchHistory(userId: string) {
+  const deleted = await db
+    .delete(watchHistory)
+    .where(eq(watchHistory.userId, userId))
+    .returning({ id: watchHistory.id });
+  return deleted.length;
+}
+
 export type SearchSort = "relevance" | "newest" | "views";
 export type SearchDuration = "short" | "medium" | "long";
 

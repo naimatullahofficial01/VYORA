@@ -32,6 +32,7 @@ const SCRIPTS = [
   "verify:search",
   "verify:library",
   "verify:playlist-context",
+  "verify:history",
 ];
 
 type Result = { name: string; ok: boolean; code: number; tail: string };

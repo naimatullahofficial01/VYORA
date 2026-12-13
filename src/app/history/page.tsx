@@ -4,6 +4,10 @@ import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { History } from "lucide-react";
 import { VideoCard } from "@/components/video-card";
+import {
+  ClearHistoryButton,
+  RemoveHistoryEntryButton,
+} from "@/components/history-actions";
 import { Button } from "@/components/ui/button";
 import {
   Empty,
@@ -30,10 +34,15 @@ export default async function HistoryPage() {
 
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-8">
-      <h1 className="text-2xl font-semibold tracking-tight">Watch history</h1>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Everything you have watched on VYORA.
-      </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Watch history</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Everything you have watched on VYORA.
+          </p>
+        </div>
+        <ClearHistoryButton disabled={entries.length === 0} />
+      </div>
 
       {entries.length === 0 ? (
         <Empty className="mt-8 border border-dashed">
@@ -68,6 +77,9 @@ export default async function HistoryPage() {
                 channelHandle: entry.channelHandle,
                 viewCount: entry.viewCount,
               }}
+              action={
+                <RemoveHistoryEntryButton videoId={entry.id} title={entry.title} />
+              }
             />
           ))}
         </div>
