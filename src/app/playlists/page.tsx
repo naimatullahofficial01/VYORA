@@ -23,6 +23,16 @@ export const metadata: Metadata = {
   title: "Playlists",
 };
 
+function formatTotal(seconds: number) {
+  if (!seconds || seconds <= 0) return null;
+  const totalMinutes = Math.round(seconds / 60);
+  if (totalMinutes < 1) return "Under 1 min";
+  if (totalMinutes < 60) return `${totalMinutes} min`;
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  return minutes > 0 ? `${hours} hr ${minutes} min` : `${hours} hr`;
+}
+
 export default async function PlaylistsPage() {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) {
@@ -97,6 +107,9 @@ export default async function PlaylistsPage() {
                   <span className="text-xs text-muted-foreground">
                     {playlist.videoCount}{" "}
                     {playlist.videoCount === 1 ? "video" : "videos"}
+                    {formatTotal(playlist.totalDurationSeconds)
+                      ? ` · ${formatTotal(playlist.totalDurationSeconds)}`
+                      : ""}
                   </span>
                 </div>
               </CardContent>

@@ -699,6 +699,11 @@ export async function listChannelPlaylists(channelId: string, videoId?: string) 
         order by pv.position asc, pv.added_at asc
         limit 1
       )`,
+      totalDurationSeconds: sql<number>`(
+        select coalesce(sum(pv_v.duration_seconds), 0)::int from playlist_videos pv
+        join videos pv_v on pv_v.id = pv.video_id
+        where pv.playlist_id = ${playlistsIdRef}
+      )`,
       containsVideo: videoId
         ? sql<boolean>`exists (
             select 1 from ${playlistVideos}

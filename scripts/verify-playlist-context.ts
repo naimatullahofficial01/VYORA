@@ -17,6 +17,7 @@ import {
 } from "@/lib/db/schema/app-schema";
 import {
   getPlaylistContext,
+  listChannelPlaylists,
   listPublicPlaylistsContaining,
 } from "@/lib/queries";
 
@@ -79,12 +80,13 @@ const [otherChannel] = await db
 const videoRows = await db
   .insert(videos)
   .values(
-    ["One", "Two", "Three"].map((label) => ({
+    ["One", "Two", "Three"].map((label, index) => ({
       channelId: channel.id,
       title: `${label} ${token}`,
       status: "ready" as const,
       visibility: "public" as const,
       publishedAt: new Date(),
+      durationSeconds: (index + 1) * 100,
     })),
   )
   .returning();
@@ -180,6 +182,12 @@ check("discovery returns nothing for an unsaved video", appearsForeign.length ==
 
 const limited = await listPublicPlaylistsContaining(v2.id, 1);
 check("discovery honours the limit", limited.length === 1, limited.length);
+
+// ---------- channel playlist totals ----------
+const channelPlaylists = await listChannelPlaylists(channel.id);
+const publicRow = channelPlaylists.find((p) => p.id === publicPlaylist.id);
+check("channel listing includes the playlist", Boolean(publicRow), channelPlaylists.map((p) => p.title));
+check("channel listing sums the video durations", publicRow?.totalDurationSeconds === 600, publicRow?.totalDurationSeconds);
 
 // ---------- cleanup ----------
 for (const c of [channel, otherChannel]) {
