@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { headers } from "next/headers";
-import { History, Library, Menu, Rss, Upload, Bookmark, BarChart3, ListVideo, TrendingUp, Clapperboard } from "lucide-react";
+import { History, Library, Menu, Rss, Upload, Bookmark, BarChart3, ListVideo, TrendingUp, Clapperboard, ShieldCheck } from "lucide-react";
 import { UserButton } from "@/components/auth/user/user-button";
 import { Button } from "@/components/ui/button";
 import {
@@ -15,9 +15,11 @@ import { NotificationsBell } from "@/components/notifications-bell";
 import { MainNav } from "@/components/main-nav";
 import { SearchInput } from "@/components/search-input";
 import { auth } from "@/lib/auth";
+import { isPlatformAdmin } from "@/lib/platform";
 
 export async function SiteHeader() {
   const session = await auth.api.getSession({ headers: await headers() });
+  const isAdmin = isPlatformAdmin(session?.user.email);
   return (
     <header className="sticky top-0 z-40 border-b bg-background/80 backdrop-blur-lg supports-[backdrop-filter]:bg-background/60">
       <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4">
@@ -113,6 +115,14 @@ export async function SiteHeader() {
                   <Link href="/studio" className="gap-2">
                     <BarChart3 className="size-4" />
                     Studio
+                  </Link>
+                </DropdownMenuItem>
+              ) : null}
+              {isAdmin ? (
+                <DropdownMenuItem asChild>
+                  <Link href="/admin" className="gap-2">
+                    <ShieldCheck className="size-4" />
+                    Admin
                   </Link>
                 </DropdownMenuItem>
               ) : null}
