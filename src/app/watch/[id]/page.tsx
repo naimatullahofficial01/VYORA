@@ -1,4 +1,4 @@
-import { and, eq, or } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -14,8 +14,7 @@ import { VideoPlayer } from "@/components/video-player";
 import { ViewTracker } from "@/components/view-tracker";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { comments, videos } from "@/lib/db/schema/app-schema";
-import {
+import { videos } from "@/lib/db/schema/app-schema";import {
   countReactions,
   countViews,
   getViewerReaction,
@@ -24,6 +23,7 @@ import {
   getSeriesContext,
   listRelatedVideos,
   listVideoCaptions,
+  listVideoCommentsPage,
 } from "@/lib/queries";
 import { categoryLabel } from "@/lib/categories";
 import { getSiteUrl } from "@/lib/site-url";
@@ -91,22 +91,13 @@ export default async function WatchPage({
   const isOwner = session?.user.id === video.channel.userId;
   if (video.visibility !== "public" && !isOwner) notFound();
 
-  const [commentRows, likes, dislikes, viewerReaction, subscribed, views, saved] =
+  const [commentPage, likes, dislikes, viewerReaction, subscribed, views, saved] =
     await Promise.all([
-      db.query.comments.findMany({
-        where: isOwner
-          ? eq(comments.videoId, video.id)
-          : and(
-              eq(comments.videoId, video.id),
-              session
-                ? or(
-                    eq(comments.status, "published"),
-                    eq(comments.authorId, session.user.id),
-                  )
-                : eq(comments.status, "published"),
-            ),
-        with: { author: true },
-        orderBy: (table, { asc }) => [asc(table.createdAt)],
+      listVideoCommentsPage({
+        videoId: video.id,
+        viewerId: session?.user.id ?? null,
+        isOwner,
+        sort: "newest",
       }),
       countReactions(video.id, "like"),
       countReactions(video.id, "dislike"),
@@ -142,7 +133,7 @@ export default async function WatchPage({
     label: caption.label,
   }));
 
-  const initialComments: CommentDto[] = commentRows.map((comment) => ({
+  const initialComments: CommentDto[] = commentPage.comments.map((comment) => ({
     id: comment.id,
     videoId: comment.videoId,
     parentId: comment.parentId,
@@ -308,6 +299,9 @@ export default async function WatchPage({
           <CommentsSection
             videoId={video.id}
             initialComments={initialComments}
+            initialTotal={commentPage.total}
+            initialHasMore={commentPage.hasMore}
+            initialSort="newest"
             signedIn={Boolean(session)}
             signedInUserId={session?.user.id ?? null}
           />

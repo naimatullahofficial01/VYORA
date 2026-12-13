@@ -6,7 +6,9 @@ import {
   getTableName,
   gte,
   ilike,
+  inArray,
   isNotNull,
+  isNull,
   or,
   sql,
 } from "drizzle-orm";
@@ -357,6 +359,140 @@ export async function countViews(videoId: string) {
     .select({ count: sql<number>`count(*)::int` })
     .from(videoViews)
     .where(eq(videoViews.videoId, videoId));
+  return row?.count ?? 0;
+}
+
+// ---------- comments ----------
+
+export type CommentSort = "newest" | "oldest";
+
+export const COMMENT_PAGE_SIZE = 20;
+
+export type CommentRow = {
+  id: string;
+  videoId: string;
+  parentId: string | null;
+  body: string;
+  status: "published" | "held" | "removed";
+  reportedCount: number;
+  createdAt: Date;
+  updatedAt: Date;
+  author: { id: string; name: string; image: string | null };
+};
+
+/**
+ * Held comments are visible only to their author and the channel owner, so the
+ * visibility predicate is shared by the page query and the total count.
+ */
+function commentVisibility(videoId: string, viewerId: string | null, isOwner: boolean) {
+  if (isOwner) return eq(comments.videoId, videoId);
+  const published = eq(comments.status, "published");
+  if (!viewerId) return and(eq(comments.videoId, videoId), published);
+  return and(
+    eq(comments.videoId, videoId),
+    or(published, eq(comments.authorId, viewerId)),
+  );
+}
+
+function toCommentRow(row: {
+  id: string;
+  videoId: string;
+  parentId: string | null;
+  body: string;
+  status: "published" | "held" | "removed";
+  reportedCount: number;
+  createdAt: Date;
+  updatedAt: Date;
+  author: { id: string; name: string; image: string | null };
+}): CommentRow {
+  return {
+    id: row.id,
+    videoId: row.videoId,
+    parentId: row.parentId,
+    body: row.body,
+    status: row.status,
+    reportedCount: row.reportedCount,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+    author: {
+      id: row.author.id,
+      name: row.author.name,
+      image: row.author.image,
+    },
+  };
+}
+
+/**
+ * Paginates root comments (newest or oldest first) and attaches every reply for
+ * the roots on the current page. Replies always read oldest-first so threads
+ * keep a natural conversational order.
+ */
+export async function listVideoCommentsPage(options: {
+  videoId: string;
+  viewerId: string | null;
+  isOwner: boolean;
+  sort?: CommentSort;
+  limit?: number;
+  offset?: number;
+}) {
+  const limit = Math.min(Math.max(options.limit ?? COMMENT_PAGE_SIZE, 1), 100);
+  const offset = Math.max(options.offset ?? 0, 0);
+  const sort: CommentSort = options.sort === "oldest" ? "oldest" : "newest";
+
+  const visibility = commentVisibility(
+    options.videoId,
+    options.viewerId,
+    options.isOwner,
+  );
+  const rootWhere = and(visibility, isNull(comments.parentId));
+
+  const [countRow] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(comments)
+    .where(visibility);
+  const total = countRow?.count ?? 0;
+
+  const rootRows = await db.query.comments.findMany({
+    where: rootWhere,
+    with: { author: true },
+    orderBy: sort === "oldest" ? [asc(comments.createdAt)] : [desc(comments.createdAt)],
+    limit: limit + 1,
+    offset,
+  });
+
+  const hasMore = rootRows.length > limit;
+  const pageRoots = rootRows.slice(0, limit);
+  const rootIds = pageRoots.map((row) => row.id);
+
+  const replyRows =
+    rootIds.length > 0
+      ? await db.query.comments.findMany({
+          where: and(visibility, inArray(comments.parentId, rootIds)),
+          with: { author: true },
+          orderBy: [asc(comments.createdAt)],
+        })
+      : [];
+
+  return {
+    comments: [...pageRoots, ...replyRows].map(toCommentRow),
+    total,
+    hasMore,
+    nextOffset: offset + pageRoots.length,
+    sort,
+  };
+}
+
+export async function countVideoComments(videoId: string) {
+  const [row] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(comments)
+    .where(
+      and(
+        eq(comments.videoId, videoId),
+        eq(comments.status, "published"),
+        isNull(comments.parentId),
+      ),
+    );
   return row?.count ?? 0;
 }
 

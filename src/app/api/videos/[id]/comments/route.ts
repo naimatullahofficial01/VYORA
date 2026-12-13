@@ -1,4 +1,4 @@
-import { and, asc, eq, or } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
@@ -6,6 +6,7 @@ import { canNotifyUser } from "@/lib/notification-preferences";
 import { RATE_LIMITS, rateLimit, rateLimitResponse } from "@/lib/rate-limit";
 import { db } from "@/lib/db";
 import { comments, notifications, videos } from "@/lib/db/schema/app-schema";
+import { COMMENT_PAGE_SIZE, listVideoCommentsPage } from "@/lib/queries";
 
 const createSchema = z.object({
   body: z.string().trim().min(1).max(2000),
@@ -32,41 +33,30 @@ export async function GET(
     return NextResponse.json({ error: "Video not found." }, { status: 404 });
   }
 
-  const rows = await db.query.comments.findMany({
-    where: isOwner
-      ? eq(comments.videoId, id)
-      : and(
-          eq(comments.videoId, id),
-          session
-            ? or(
-                eq(comments.status, "published"),
-                eq(comments.authorId, session.user.id),
-              )
-            : eq(comments.status, "published"),
-        ),
-    orderBy: [asc(comments.createdAt)],
-    with: { author: true },
+  const search = new URL(request.url).searchParams;
+  const sort = search.get("sort") === "oldest" ? "oldest" : "newest";
+  const limitParam = Number.parseInt(search.get("limit") ?? "", 10);
+  const offsetParam = Number.parseInt(search.get("offset") ?? "", 10);
+  const limit = Number.isFinite(limitParam) ? limitParam : COMMENT_PAGE_SIZE;
+  const offset = Number.isFinite(offsetParam) ? offsetParam : 0;
+
+  const page = await listVideoCommentsPage({
+    videoId: id,
+    viewerId: session?.user.id ?? null,
+    isOwner,
+    sort,
+    limit,
+    offset,
   });
 
   return NextResponse.json({
-    comments: rows.map((comment) => ({
-      id: comment.id,
-      videoId: comment.videoId,
-      parentId: comment.parentId,
-      body: comment.body,
-      status: comment.status,
-      reportedCount: comment.reportedCount,
-      createdAt: comment.createdAt,
-      updatedAt: comment.updatedAt,
-      author: {
-        id: comment.author.id,
-        name: comment.author.name,
-        image: comment.author.image,
-      },
-    })),
+    comments: page.comments,
+    total: page.total,
+    hasMore: page.hasMore,
+    nextOffset: page.nextOffset,
+    sort: page.sort,
   });
 }
-
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> },

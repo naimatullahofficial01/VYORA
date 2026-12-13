@@ -31,14 +31,22 @@ export type CommentDto = {
   };
 };
 
+export type CommentSort = "newest" | "oldest";
+
 export function CommentsSection({
   videoId,
   initialComments,
+  initialTotal,
+  initialHasMore,
+  initialSort = "newest",
   signedIn,
   signedInUserId,
 }: {
   videoId: string;
   initialComments: CommentDto[];
+  initialTotal?: number;
+  initialHasMore?: boolean;
+  initialSort?: CommentSort;
   signedIn: boolean;
   signedInUserId: string | null;
 }) {
@@ -46,10 +54,65 @@ export function CommentsSection({
   const [body, setBody] = useState("");
   const [replyTo, setReplyTo] = useState<CommentDto | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [total, setTotal] = useState(initialTotal ?? initialComments.length);
+  const [hasMore, setHasMore] = useState(initialHasMore ?? false);
+  const [nextOffset, setNextOffset] = useState(
+    initialComments.filter((comment) => !comment.parentId).length,
+  );
+  const [sort, setSort] = useState<CommentSort>(initialSort);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [reloading, setReloading] = useState(false);
 
   const roots = comments.filter((comment) => !comment.parentId);
   const repliesOf = (id: string) =>
     comments.filter((comment) => comment.parentId === id);
+
+  async function fetchPage(offset: number, sortValue: CommentSort) {
+    const response = await fetch(
+      `/api/videos/${videoId}/comments?sort=${sortValue}&offset=${offset}`,
+    );
+    if (!response.ok) {
+      throw new Error("Could not load comments.");
+    }
+    return (await response.json()) as {
+      comments: CommentDto[];
+      total: number;
+      hasMore: boolean;
+      nextOffset: number;
+    };
+  }
+
+  async function loadMore() {
+    setLoadingMore(true);
+    try {
+      const page = await fetchPage(nextOffset, sort);
+      setComments((current) => [...current, ...page.comments]);
+      setTotal(page.total);
+      setHasMore(page.hasMore);
+      setNextOffset(page.nextOffset);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not load comments.");
+    } finally {
+      setLoadingMore(false);
+    }
+  }
+
+  async function changeSort(nextSort: CommentSort) {
+    if (nextSort === sort) return;
+    setReloading(true);
+    try {
+      const page = await fetchPage(0, nextSort);
+      setComments(page.comments);
+      setTotal(page.total);
+      setHasMore(page.hasMore);
+      setNextOffset(page.nextOffset);
+      setSort(nextSort);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not load comments.");
+    } finally {
+      setReloading(false);
+    }
+  }
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -73,6 +136,7 @@ export function CommentsSection({
         throw new Error(payload.error ?? "Could not post your comment.");
       }
       setComments((current) => [...current, payload.comment]);
+      if (!payload.comment.parentId) setTotal((current) => current + 1);
       setBody("");
       setReplyTo(null);
     } catch (error) {
@@ -119,9 +183,31 @@ export function CommentsSection({
 
   return (
     <section className="mt-8">
-      <h2 className="text-lg font-semibold tracking-tight">
-        {comments.length === 0 ? "Comments" : `${comments.length} comment${comments.length === 1 ? "" : "s"}`}
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg font-semibold tracking-tight">
+          {total === 0 ? "Comments" : `${total} comment${total === 1 ? "" : "s"}`}
+        </h2>
+        <div className="flex items-center gap-1 rounded-md border p-0.5">
+          <Button
+            type="button"
+            variant={sort === "newest" ? "secondary" : "ghost"}
+            size="sm"
+            onClick={() => void changeSort("newest")}
+            disabled={reloading}
+          >
+            Newest
+          </Button>
+          <Button
+            type="button"
+            variant={sort === "oldest" ? "secondary" : "ghost"}
+            size="sm"
+            onClick={() => void changeSort("oldest")}
+            disabled={reloading}
+          >
+            Oldest
+          </Button>
+        </div>
+      </div>
 
       <form onSubmit={submit} className="mt-4">
         <Textarea
@@ -198,6 +284,27 @@ export function CommentsSection({
           ))}
         </ul>
       )}
+
+      {hasMore ? (
+        <div className="mt-6 flex justify-center">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => void loadMore()}
+            disabled={loadingMore}
+          >
+            {loadingMore ? (
+              <>
+                <Loader2 className="size-4 animate-spin" />
+                Loading…
+              </>
+            ) : (
+              `Load more comments`
+            )}
+          </Button>
+        </div>
+      ) : null}
     </section>
   );
 }

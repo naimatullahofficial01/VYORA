@@ -30,6 +30,7 @@
     "verify:thumbnails": "bun run scripts/verify-thumbnails.ts",
     "verify:notifications": "bun run scripts/verify-notifications.ts",
     "verify:export": "bun run scripts/verify-export.ts",
+    "verify:comments": "bun run scripts/verify-comments.ts",
     "backfill:thumbnails": "bun run scripts/backfill-thumbnails.ts"
   },
   "dependencies": {
