@@ -2,6 +2,7 @@ import { and, asc, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
+import { RATE_LIMITS, rateLimit, rateLimitResponse } from "@/lib/rate-limit";
 import { db } from "@/lib/db";
 import { comments, notifications, videos } from "@/lib/db/schema/app-schema";
 
@@ -63,6 +64,11 @@ export async function POST(
       { error: "Sign in to comment." },
       { status: 401 },
     );
+  }
+
+  const limit = rateLimit(`comment:${session.user.id}`, RATE_LIMITS.comment);
+  if (!limit.ok) {
+    return rateLimitResponse(limit, "You're commenting too fast. Wait a moment and try again.");
   }
 
   const { id: videoId } = await params;

@@ -7,6 +7,7 @@ import { getOrCreateChannel } from "@/lib/channels";
 import { db } from "@/lib/db";
 import { videos } from "@/lib/db/schema/app-schema";
 import { getVideoProvider } from "@/lib/video";
+import { RATE_LIMITS, rateLimit, rateLimitResponse } from "@/lib/rate-limit";
 
 const createSchema = z.object({
   title: z.string().trim().min(1).max(120),
@@ -69,6 +70,11 @@ export async function POST(request: Request) {
   const session = await auth.api.getSession({ headers: request.headers });
   if (!session) {
     return NextResponse.json({ error: "Sign in to upload videos." }, { status: 401 });
+  }
+
+  const limit = rateLimit(`upload:${session.user.id}`, RATE_LIMITS.upload);
+  if (!limit.ok) {
+    return rateLimitResponse(limit, "You've uploaded a lot recently. Try again shortly.");
   }
 
   const parsed = createSchema.safeParse(await request.json());

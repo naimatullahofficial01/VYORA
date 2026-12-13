@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
+import { RATE_LIMITS, rateLimit, rateLimitResponse } from "@/lib/rate-limit";
 import { db } from "@/lib/db";
 import { videos, videoReactions } from "@/lib/db/schema/app-schema";
 
@@ -19,6 +20,11 @@ export async function POST(
       { error: "Sign in to react to videos." },
       { status: 401 },
     );
+  }
+
+  const limit = rateLimit(`reaction:${session.user.id}`, RATE_LIMITS.reaction);
+  if (!limit.ok) {
+    return rateLimitResponse(limit, "Too many reactions. Slow down and try again.");
   }
 
   const { id: videoId } = await params;

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
+import { RATE_LIMITS, rateLimit, rateLimitResponse } from "@/lib/rate-limit";
 import { getOrCreateChannel } from "@/lib/channels";
 import { db } from "@/lib/db";
 import { playlists } from "@/lib/db/schema/app-schema";
@@ -35,6 +36,11 @@ export async function POST(request: Request) {
       { error: "Sign in to create a playlist." },
       { status: 401 },
     );
+  }
+
+  const limit = rateLimit(`playlist:${session.user.id}`, RATE_LIMITS.playlist);
+  if (!limit.ok) {
+    return rateLimitResponse(limit, "Too many playlists created. Try again later.");
   }
 
   const parsed = createSchema.safeParse(await request.json().catch(() => ({})));

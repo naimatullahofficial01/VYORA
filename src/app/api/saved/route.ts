@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
+import { RATE_LIMITS, rateLimit, rateLimitResponse } from "@/lib/rate-limit";
 import { db } from "@/lib/db";
 import { savedVideos, videos } from "@/lib/db/schema/app-schema";
 import { listSavedVideos } from "@/lib/queries";
@@ -31,6 +32,11 @@ export async function POST(request: Request) {
       { error: "Sign in to save videos to Watch later." },
       { status: 401 },
     );
+  }
+
+  const limit = rateLimit(`saved:${session.user.id}`, RATE_LIMITS.saved);
+  if (!limit.ok) {
+    return rateLimitResponse(limit, "Too many saves. Try again shortly.");
   }
 
   const parsed = toggleSchema.safeParse(await request.json().catch(() => ({})));

@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
+import { RATE_LIMITS, rateLimit, rateLimitResponse } from "@/lib/rate-limit";
 import { db } from "@/lib/db";
 import { videos, watchHistory } from "@/lib/db/schema/app-schema";
 
@@ -20,6 +21,11 @@ export async function POST(
       { error: "Sign in to save your watch progress." },
       { status: 401 },
     );
+  }
+
+  const limit = rateLimit(`history:${session.user.id}`, RATE_LIMITS.history);
+  if (!limit.ok) {
+    return rateLimitResponse(limit, "Too many progress updates. Try again shortly.");
   }
 
   const { id: videoId } = await params;
