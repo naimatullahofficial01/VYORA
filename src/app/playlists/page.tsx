@@ -60,18 +60,33 @@ export default async function PlaylistsPage() {
           </EmptyContent>
         </Empty>
       ) : (
-        <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {playlists.map((playlist) => (
-            <Card key={playlist.id} className="overflow-hidden pt-0">
+            <Card
+              key={playlist.id}
+              className="group overflow-hidden pt-0 transition-shadow hover:shadow-md"
+            >
               <Link href={`/playlists/${playlist.id}`} className="block">
-                <div className="flex aspect-video w-full items-center justify-center bg-muted text-muted-foreground">
-                  <ListVideo className="size-10" />
+                <div className="relative flex aspect-video w-full items-center justify-center overflow-hidden bg-muted text-muted-foreground">
+                  {playlist.coverThumbnailUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={playlist.coverThumbnailUrl}
+                      alt=""
+                      className="size-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    />
+                  ) : (
+                    <ListVideo className="size-10" />
+                  )}
+                  <span className="absolute bottom-2 right-2 rounded-md bg-black/80 px-1.5 py-0.5 text-[11px] font-semibold text-white">
+                    {playlist.videoCount} {playlist.videoCount === 1 ? "video" : "videos"}
+                  </span>
                 </div>
               </Link>
               <CardContent className="p-4">
                 <Link
                   href={`/playlists/${playlist.id}`}
-                  className="line-clamp-2 text-sm font-medium hover:underline"
+                  className="line-clamp-2 text-sm font-medium hover:text-primary"
                 >
                   {playlist.title}
                 </Link>

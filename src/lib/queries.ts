@@ -690,6 +690,13 @@ export async function listChannelPlaylists(channelId: string, videoId?: string) 
         select count(*)::int from ${playlistVideos}
         where ${playlistVideos.playlistId} = ${playlistsIdRef}
       )`,
+      coverThumbnailUrl: sql<string | null>`(
+        select pv_v.thumbnail_url from playlist_videos pv
+        join videos pv_v on pv_v.id = pv.video_id
+        where pv.playlist_id = ${playlistsIdRef}
+        order by pv.position asc, pv.added_at asc
+        limit 1
+      )`,
       containsVideo: videoId
         ? sql<boolean>`exists (
             select 1 from ${playlistVideos}
