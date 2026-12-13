@@ -268,15 +268,15 @@ function StatCard({
   value: number;
 }) {
   return (
-    <Card>
-      <CardContent className="flex items-center gap-3 p-5">
-        <span className="flex size-9 items-center justify-center rounded-md bg-muted text-muted-foreground">
+    <Card className="transition-shadow hover:shadow-sm">
+      <CardContent className="p-5">
+        <span className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
           {icon}
         </span>
-        <div>
-          <p className="text-xs text-muted-foreground">{label}</p>
-          <p className="text-xl font-semibold tabular-nums">{value}</p>
-        </div>
+        <p className="mt-3 text-2xl font-semibold tabular-nums tracking-tight">
+          {value.toLocaleString("en-US")}
+        </p>
+        <p className="text-xs text-muted-foreground">{label}</p>
       </CardContent>
     </Card>
   );

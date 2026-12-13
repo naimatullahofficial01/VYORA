@@ -16,7 +16,11 @@ export default async function AuthPage({
   }
 
   return (
-    <div className="flex justify-center my-auto p-4 md:p-6">
+    <div className="relative flex min-h-[calc(100vh-3.5rem)] items-center justify-center overflow-hidden p-4 md:p-6">
+      <div className="pointer-events-none absolute inset-0 -z-10">
+        <div className="brand-gradient absolute -left-32 -top-32 size-[28rem] rounded-full opacity-20 blur-3xl" />
+        <div className="brand-gradient absolute -bottom-40 -right-24 size-[26rem] rounded-full opacity-15 blur-3xl" />
+      </div>
       <Auth path={path} />
     </div>
   );
