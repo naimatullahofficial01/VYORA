@@ -85,6 +85,11 @@ export const videos = pgTable(
       .references(() => channels.id, { onDelete: "cascade" }),
     title: text("title").notNull().default("Untitled video"),
     description: text("description").notNull().default(""),
+    category: text("category").notNull().default("general"),
+    tags: text("tags")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     visibility: videoVisibility("visibility").notNull().default("private"),
     status: videoStatus("status").notNull().default("uploading"),
     provider: videoProvider("provider").notNull().default("cloudflare_stream"),
@@ -106,6 +111,9 @@ export const videos = pgTable(
   (table) => [
     index("videos_channel_id_idx").on(table.channelId),
     index("videos_source_uid_idx").on(table.sourceUid),
+    index("videos_category_idx").on(table.category),
+    index("videos_published_at_idx").on(table.publishedAt),
+    index("videos_tags_idx").using("gin", table.tags),
   ],
 );
 

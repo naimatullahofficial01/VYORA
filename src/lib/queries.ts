@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, getTableName, gte, ilike, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
+import { normalizeTag } from "@/lib/categories";
 import {
   channels,
   comments,
@@ -20,6 +21,17 @@ import {
 const videosIdRef = sql.raw(`"${getTableName(videos)}"."id"`);
 const playlistsIdRef = sql.raw(`"${getTableName(playlists)}"."id"`);
 
+// Drizzle expands a JS array inside a `sql` template into a parenthesised tuple
+// of parameters, which Postgres rejects on the right side of `= any(...)`.
+// Build a real array literal instead.
+function textArrayParam(values: string[]) {
+  if (values.length === 0) return sql`'{}'::text[]`;
+  return sql`array[${sql.join(
+    values.map((value) => sql`${value}`),
+    sql`, `,
+  )}]::text[]`;
+}
+
 export const publicVideoSelect = {
   id: videos.id,
   title: videos.title,
@@ -29,6 +41,8 @@ export const publicVideoSelect = {
   channelId: videos.channelId,
   channelName: channels.name,
   channelHandle: channels.handle,
+  category: videos.category,
+  tags: videos.tags,
   viewCount: sql<number>`(
     select count(*)::int
     from ${videoViews}
@@ -36,13 +50,109 @@ export const publicVideoSelect = {
   )`,
 } as const;
 
-export async function listPublicVideos(limit = 24) {
+export async function listPublicVideos(
+  limit = 24,
+  offset = 0,
+  options: { category?: string; tag?: string } = {},
+) {
+  const filters = [
+    eq(videos.visibility, "public"),
+    eq(videos.status, "ready"),
+  ];
+  if (options.category) filters.push(eq(videos.category, options.category));
+  if (options.tag) filters.push(sql`${options.tag} = any(${videos.tags})`);
+
   return db
     .select(publicVideoSelect)
     .from(videos)
     .innerJoin(channels, eq(videos.channelId, channels.id))
-    .where(and(eq(videos.visibility, "public"), eq(videos.status, "ready")))
+    .where(and(...filters))
     .orderBy(desc(videos.publishedAt))
+    .limit(limit)
+    .offset(offset);
+}
+
+export async function countPublicVideos(
+  options: { category?: string; tag?: string } = {},
+) {
+  const filters = [
+    eq(videos.visibility, "public"),
+    eq(videos.status, "ready"),
+  ];
+  if (options.category) filters.push(eq(videos.category, options.category));
+  if (options.tag) filters.push(sql`${options.tag} = any(${videos.tags})`);
+
+  const [row] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(videos)
+    .where(and(...filters));
+  return row?.count ?? 0;
+}
+
+export async function listCategories() {
+  return db
+    .select({
+      category: videos.category,
+      count: sql<number>`count(*)::int`,
+    })
+    .from(videos)
+    .where(and(eq(videos.visibility, "public"), eq(videos.status, "ready")))
+    .groupBy(videos.category)
+    .orderBy(desc(sql`count(*)`));
+}
+
+export async function listTrendingVideos(days = 7, limit = 24) {
+  const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+  const trendViews = sql<number>`count(${videoViews.id})::int`;
+
+  return db
+    .select({
+      ...publicVideoSelect,
+      trendViews,
+    })
+    .from(videos)
+    .innerJoin(channels, eq(videos.channelId, channels.id))
+    .leftJoin(
+      videoViews,
+      and(eq(videoViews.videoId, videos.id), gte(videoViews.viewedAt, since)),
+    )
+    .where(and(eq(videos.visibility, "public"), eq(videos.status, "ready")))
+    .groupBy(videos.id, channels.id)
+    .orderBy(desc(trendViews), desc(videos.publishedAt))
+    .limit(limit);
+}
+
+export async function listRelatedVideos(
+  videoId: string,
+  channelId: string,
+  category: string,
+  tags: string[],
+  limit = 12,
+) {
+  const safeTags = tags.slice(0, 20);
+  const tagBonus =
+    safeTags.length > 0
+      ? sql`+ (select count(*)::int from unnest(${videos.tags}) as related_tag where related_tag = any(${textArrayParam(safeTags)}))`
+      : sql``;
+
+  const score = sql<number>`(
+    (case when ${videos.channelId} = ${channelId} then 3 else 0 end)
+    + (case when ${videos.category} = ${category} then 1 else 0 end)
+    ${tagBonus}
+  )`;
+
+  return db
+    .select(publicVideoSelect)
+    .from(videos)
+    .innerJoin(channels, eq(videos.channelId, channels.id))
+    .where(
+      and(
+        eq(videos.visibility, "public"),
+        eq(videos.status, "ready"),
+        sql`${videos.id} <> ${videoId}`,
+      ),
+    )
+    .orderBy(desc(score), desc(videos.publishedAt))
     .limit(limit);
 }
 
@@ -113,6 +223,7 @@ export async function listWatchHistory(userId: string, limit = 60) {
 
 export async function searchVideos(query: string, limit = 40) {
   const term = `%${query}%`;
+  const tagTerm = `%${normalizeTag(query) || query}%`;
   return db
     .select(publicVideoSelect)
     .from(videos)
@@ -124,8 +235,13 @@ export async function searchVideos(query: string, limit = 40) {
         or(
           ilike(videos.title, term),
           ilike(videos.description, term),
+          ilike(videos.category, term),
           ilike(channels.name, term),
           ilike(channels.handle, term),
+          sql`exists (
+            select 1 from unnest(${videos.tags}) as search_tag
+            where search_tag ilike ${tagTerm}
+          )`,
         ),
       ),
     )

@@ -2,6 +2,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
+import { normalizeTags } from "@/lib/categories";
 import { getOrCreateChannel } from "@/lib/channels";
 import { db } from "@/lib/db";
 import { videos } from "@/lib/db/schema/app-schema";
@@ -14,6 +15,8 @@ const createSchema = z.object({
   contentType: z.string().trim().min(1).max(120),
   sizeBytes: z.number().int().nonnegative().optional(),
   visibility: z.enum(["private", "unlisted", "public"]).default("private"),
+  category: z.string().trim().max(40).optional(),
+  tags: z.array(z.string()).max(30).default([]),
 });
 
 const querySchema = z.object({
@@ -84,6 +87,8 @@ export async function POST(request: Request) {
       channelId: channel.id,
       title: parsed.data.title,
       description: parsed.data.description,
+      category: parsed.data.category ?? "general",
+      tags: normalizeTags(parsed.data.tags),
       provider: provider.name,
       originalFileName: parsed.data.fileName,
       originalSizeBytes: parsed.data.sizeBytes ?? null,

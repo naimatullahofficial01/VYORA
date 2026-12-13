@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { headers } from "next/headers";
 import { CommentsSection, type CommentDto } from "@/components/comments-section";
@@ -20,9 +21,10 @@ import {
   getViewerReaction,
   isSaved,
   isSubscribed,
-  listChannelVideos,
+  listRelatedVideos,
   listVideoCaptions,
 } from "@/lib/queries";
+import { categoryLabel } from "@/lib/categories";
 import { getSiteUrl } from "@/lib/site-url";
 
 export async function generateMetadata({
@@ -110,8 +112,14 @@ export default async function WatchPage({
       })
     : undefined;
 
-  const related = (await listChannelVideos(video.channelId, 13)).filter(
-    (row) => row.id !== video.id,
+  const related = (
+    await listRelatedVideos(
+      video.id,
+      video.channelId,
+      video.category,
+      video.tags,
+      12,
+    )
   );
 
   const captionRows = await listVideoCaptions(video.id);
@@ -221,6 +229,24 @@ export default async function WatchPage({
             </p>
           ) : null}
 
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <Link
+              href={`/?category=${encodeURIComponent(video.category)}`}
+              className="rounded-full bg-accent px-2.5 py-1 text-xs font-medium capitalize text-accent-foreground transition-colors hover:bg-accent/70"
+            >
+              {categoryLabel(video.category)}
+            </Link>
+            {video.tags.map((tag) => (
+              <Link
+                key={tag}
+                href={`/search?q=${encodeURIComponent(tag)}`}
+                className="rounded-full border px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              >
+                #{tag}
+              </Link>
+            ))}
+          </div>
+
           <CommentsSection
             videoId={video.id}
             initialComments={initialComments}
@@ -230,12 +256,10 @@ export default async function WatchPage({
         </div>
 
         <aside className="min-w-0">
-          <h2 className="text-sm font-semibold tracking-tight">
-            More from {video.channel.name}
-          </h2>
+          <h2 className="text-sm font-semibold tracking-tight">Related videos</h2>
           {related.length === 0 ? (
             <p className="mt-3 text-sm text-muted-foreground">
-              No other public videos yet.
+              No related videos yet.
             </p>
           ) : (
             <div className="mt-3 space-y-4">

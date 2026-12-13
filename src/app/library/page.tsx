@@ -2,7 +2,7 @@ import { desc, eq } from "drizzle-orm";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
-import { AlertTriangle, Captions, CheckCircle2, Clock, Upload, Video } from "lucide-react";
+import { AlertTriangle, Captions, CheckCircle2, Clock, Pencil, Upload, Video } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -108,8 +108,14 @@ export default async function LibraryPage() {
                     {video.errorMessage}
                   </p>
                 ) : null}
-                <div className="mt-3">
+                <div className="mt-3 flex items-center gap-1">
                   <Button asChild variant="ghost" size="sm" className="-ml-2 gap-1.5">
+                    <Link href={`/library/${video.id}/edit`}>
+                      <Pencil className="size-4" />
+                      Edit
+                    </Link>
+                  </Button>
+                  <Button asChild variant="ghost" size="sm" className="gap-1.5">
                     <Link href={`/library/${video.id}/captions`}>
                       <Captions className="size-4" />
                       Captions

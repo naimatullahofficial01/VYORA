@@ -77,6 +77,30 @@ check(
   playlists.location,
 );
 
+const trending = await fetchText("/trending");
+check("trending page returns 200", trending.status === 200, trending.status);
+check(
+  "trending page renders its heading",
+  trending.body.includes("Trending this week"),
+);
+
+const techCategory = await fetchText("/?category=technology");
+check("category browse returns 200", techCategory.status === 200, techCategory.status);
+check(
+  "category browse renders the category heading",
+  techCategory.body.includes("Technology"),
+);
+
+const paged = await fetchText("/?page=1");
+check("paginated home returns 200", paged.status === 200, paged.status);
+
+const watchTags = await fetchText(`/watch/${DEMO_VIDEO_ID}`);
+check(
+  "watch page shows the category chip",
+  watchTags.body.includes("Technology") || watchTags.body.includes("technology"),
+);
+check("watch page shows related videos", watchTags.body.includes("Related videos"));
+
 console.log(
   failures === 0 ? "\nLIVE SMOKE PASSED" : `\n${failures} LIVE CHECK(S) FAILED`,
 );

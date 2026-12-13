@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
+import { CATEGORIES } from "@/lib/categories";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -26,6 +27,8 @@ export function UploadForm() {
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  const [category, setCategory] = useState<string>("technology");
+  const [tags, setTags] = useState("");
   const [visibility, setVisibility] = useState("private");
   const [state, setState] = useState<UploadState>("idle");
   const [progress, setProgress] = useState(0);
@@ -82,6 +85,11 @@ export function UploadForm() {
           contentType: file.type,
           sizeBytes: file.size,
           visibility,
+          category,
+          tags: tags
+            .split(",")
+            .map((tag) => tag.trim())
+            .filter(Boolean),
         }),
       });
 
@@ -189,6 +197,37 @@ export function UploadForm() {
             <SelectItem value="public">Public</SelectItem>
           </SelectContent>
         </Select>
+      </Field>
+
+      <Field>
+        <FieldLabel htmlFor="video-category">Category</FieldLabel>
+        <Select value={category} onValueChange={setCategory} disabled={busy}>
+          <SelectTrigger id="video-category">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {CATEGORIES.map((option) => (
+              <SelectItem key={option.slug} value={option.slug}>
+                {option.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </Field>
+
+      <Field>
+        <FieldLabel htmlFor="video-tags">Tags</FieldLabel>
+        <Input
+          id="video-tags"
+          value={tags}
+          onChange={(event) => setTags(event.target.value)}
+          placeholder="streaming, nextjs, tutorial"
+          maxLength={300}
+          disabled={busy}
+        />
+        <FieldDescription>
+          Comma-separated. Tags help people discover your video.
+        </FieldDescription>
       </Field>
 
       {busy ? (

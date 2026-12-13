@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { headers } from "next/headers";
-import { History, Library, Menu, Rss, Search, Upload, Bookmark, BarChart3, ListVideo } from "lucide-react";
+import { History, Library, Menu, Rss, Search, Upload, Bookmark, BarChart3, ListVideo, TrendingUp } from "lucide-react";
 import { UserButton } from "@/components/auth/user/user-button";
 import { Button } from "@/components/ui/button";
 import {
@@ -35,6 +35,9 @@ export async function SiteHeader() {
         </Link>
 
         <nav className="ml-2 hidden items-center gap-1 sm:flex">
+          <Button asChild variant="ghost" size="sm">
+            <Link href="/trending">Trending</Link>
+          </Button>
           <Button asChild variant="ghost" size="sm">
             <Link href="/library">Library</Link>
           </Button>
@@ -94,6 +97,12 @@ export async function SiteHeader() {
             <DropdownMenuContent align="end">
               <DropdownMenuLabel>Browse</DropdownMenuLabel>
               <DropdownMenuSeparator />
+              <DropdownMenuItem asChild>
+                <Link href="/trending" className="gap-2">
+                  <TrendingUp className="size-4" />
+                  Trending
+                </Link>
+              </DropdownMenuItem>
               <DropdownMenuItem asChild>
                 <Link href="/library" className="gap-2">
                   <Library className="size-4" />

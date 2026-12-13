@@ -36,6 +36,20 @@
       "when": 1797184100542,
       "tag": "0004_wise_mandroid",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797186845277,
+      "tag": "0005_low_leech",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797186860807,
+      "tag": "0006_sweet_the_executioner",
+      "breakpoints": true
     }
   ]
 }

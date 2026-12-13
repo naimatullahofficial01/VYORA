@@ -1,0 +1,1 @@
+CREATE INDEX "videos_tags_idx" ON "videos" USING gin ("tags");

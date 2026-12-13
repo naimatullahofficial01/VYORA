@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
+import { normalizeTags } from "@/lib/categories";
 import { db } from "@/lib/db";
 import { notifications, subscriptions, videos } from "@/lib/db/schema/app-schema";
 import { getVideoProvider } from "@/lib/video";
@@ -10,6 +11,8 @@ const updateSchema = z.object({
   title: z.string().trim().min(1).max(120).optional(),
   description: z.string().trim().max(5000).optional(),
   visibility: z.enum(["private", "unlisted", "public"]).optional(),
+  category: z.string().trim().max(40).optional(),
+  tags: z.array(z.string()).max(30).optional(),
 });
 
 export async function GET(
@@ -64,10 +67,13 @@ export async function PATCH(
   const becamePublic =
     parsed.data.visibility === "public" && video.visibility !== "public";
 
+  const { tags, ...rest } = parsed.data;
+
   const [updated] = await db
     .update(videos)
     .set({
-      ...parsed.data,
+      ...rest,
+      ...(tags ? { tags: normalizeTags(tags) } : {}),
       publishedAt:
         parsed.data.visibility === "public" && !video.publishedAt
           ? new Date()
