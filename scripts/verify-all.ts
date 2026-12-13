@@ -29,6 +29,7 @@ const SCRIPTS = [
   "verify:comments",
   "verify:feeds",
   "verify:seo",
+  "verify:search",
 ];
 
 type Result = { name: string; ok: boolean; code: number; tail: string };

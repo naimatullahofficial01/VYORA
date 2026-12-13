@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { searchVideos } from "@/lib/queries";
+import {
+  searchChannels,
+  searchPlaylists,
+  searchVideos,
+} from "@/lib/queries";
 
 const querySchema = z.object({
   q: z.string().trim().min(1).max(120),
@@ -18,11 +22,16 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Enter a search term." }, { status: 400 });
   }
 
-  const results = await searchVideos(parsed.data.q, {
-    sort: parsed.data.sort,
-    duration: parsed.data.duration,
-    limit: parsed.data.limit,
-    offset: parsed.data.offset,
-  });
-  return NextResponse.json({ results });
+  const [results, channels, playlists] = await Promise.all([
+    searchVideos(parsed.data.q, {
+      sort: parsed.data.sort,
+      duration: parsed.data.duration,
+      limit: parsed.data.limit,
+      offset: parsed.data.offset,
+    }),
+    searchChannels(parsed.data.q, 6),
+    searchPlaylists(parsed.data.q, 6),
+  ]);
+
+  return NextResponse.json({ results, channels, playlists });
 }

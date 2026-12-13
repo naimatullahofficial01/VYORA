@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Search as SearchIcon } from "lucide-react";
+import { ListVideo, Search as SearchIcon } from "lucide-react";
 import { VideoCard } from "@/components/video-card";
 import {
   Empty,
@@ -9,7 +9,13 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
-import { searchVideos, type SearchDuration, type SearchSort } from "@/lib/queries";
+import {
+  searchChannels,
+  searchPlaylists,
+  searchVideos,
+  type SearchDuration,
+  type SearchSort,
+} from "@/lib/queries";
 
 export const metadata: Metadata = {
   title: "Search",
@@ -35,6 +41,15 @@ function isDuration(value: string | undefined): value is SearchDuration {
   return value === "short" || value === "medium" || value === "long";
 }
 
+function summarize(videos: number, channels: number, playlists: number) {
+  const parts = [
+    `${videos} video${videos === 1 ? "" : "s"}`,
+    `${channels} channel${channels === 1 ? "" : "s"}`,
+    `${playlists} playlist${playlists === 1 ? "" : "s"}`,
+  ];
+  return `${parts.join(", ")} found.`;
+}
+
 export default async function SearchPage({
   searchParams,
 }: {
@@ -45,9 +60,13 @@ export default async function SearchPage({
   const sort: SearchSort = isSort(sortParam) ? sortParam : "relevance";
   const duration = isDuration(durationParam) ? durationParam : undefined;
 
-  const results = query
-    ? await searchVideos(query, { sort, duration, limit: 48 })
-    : [];
+  const [results, channelResults, playlistResults] = query
+    ? await Promise.all([
+        searchVideos(query, { sort, duration, limit: 48 }),
+        searchChannels(query, 6),
+        searchPlaylists(query, 6),
+      ])
+    : [[], [], []];
 
   function hrefWith(overrides: { sort?: SearchSort; duration?: SearchDuration }) {
     const params = new URLSearchParams();
@@ -67,7 +86,7 @@ export default async function SearchPage({
       </h1>
       <p className="mt-1 text-sm text-muted-foreground">
         {query
-          ? `${results.length} video${results.length === 1 ? "" : "s"} found.`
+          ? summarize(results.length, channelResults.length, playlistResults.length)
           : "Search videos, channels and descriptions."}
       </p>
 
@@ -120,7 +139,7 @@ export default async function SearchPage({
         </div>
       ) : null}
 
-      {query && results.length === 0 ? (
+      {query && results.length === 0 && channelResults.length === 0 && playlistResults.length === 0 ? (
         <Empty className="mt-8 border border-dashed">
           <EmptyHeader>
             <EmptyMedia variant="icon">
@@ -132,12 +151,82 @@ export default async function SearchPage({
             </EmptyDescription>
           </EmptyHeader>
         </Empty>
-      ) : results.length > 0 ? (
-        <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {results.map((video) => (
-            <VideoCard key={video.id} video={video} />
-          ))}
-        </div>
+      ) : null}
+
+      {channelResults.length > 0 ? (
+        <section className="mt-8">
+          <h2 className="text-sm font-semibold tracking-tight">Channels</h2>
+          <ul className="mt-3 divide-y rounded-lg border">
+            {channelResults.map((channel) => (
+              <li key={channel.id}>
+                <Link
+                  href={`/channel/${channel.handle}`}
+                  className="flex items-center gap-3 p-3 transition-colors hover:bg-accent"
+                >
+                  <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted text-sm font-semibold">
+                    {channel.avatarUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={channel.avatarUrl}
+                        alt=""
+                        className="size-full object-cover"
+                      />
+                    ) : (
+                      channel.name.slice(0, 1).toUpperCase()
+                    )}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium">
+                      {channel.name}
+                    </span>
+                    <span className="block truncate text-xs text-muted-foreground">
+                      @{channel.handle} · {channel.subscribers} subscriber
+                      {channel.subscribers === 1 ? "" : "s"}
+                    </span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {playlistResults.length > 0 ? (
+        <section className="mt-8">
+          <h2 className="text-sm font-semibold tracking-tight">Playlists</h2>
+          <ul className="mt-3 divide-y rounded-lg border">
+            {playlistResults.map((playlist) => (
+              <li key={playlist.id}>
+                <Link
+                  href={`/playlists/${playlist.id}`}
+                  className="flex items-center justify-between gap-3 p-3 transition-colors hover:bg-accent"
+                >
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-medium">
+                      {playlist.title}
+                    </span>
+                    <span className="block truncate text-xs text-muted-foreground">
+                      {playlist.channelName} · {playlist.videos} video
+                      {playlist.videos === 1 ? "" : "s"}
+                    </span>
+                  </span>
+                  <ListVideo className="size-4 shrink-0 text-muted-foreground" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {results.length > 0 ? (
+        <section className="mt-8">
+          <h2 className="text-sm font-semibold tracking-tight">Videos</h2>
+          <div className="mt-3 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {results.map((video) => (
+              <VideoCard key={video.id} video={video} />
+            ))}
+          </div>
+        </section>
       ) : null}
     </main>
   );

@@ -36,6 +36,7 @@ import {
 const videosIdRef = sql.raw(`"${getTableName(videos)}"."id"`);
 const playlistsIdRef = sql.raw(`"${getTableName(playlists)}"."id"`);
 const seriesIdRef = sql.raw(`"${getTableName(series)}"."id"`);
+const channelsIdRef = sql.raw(`"${getTableName(channels)}"."id"`);
 
 // Drizzle expands a JS array inside a `sql` template into a parenthesised tuple
 // of parameters, which Postgres rejects on the right side of `= any(...)`.
@@ -329,6 +330,67 @@ export async function searchVideos(
     .orderBy(...orderBy)
     .limit(limit)
     .offset(offset);
+}
+
+export async function searchChannels(query: string, limit = 6) {
+  const term = `%${query}%`;
+
+  return db
+    .select({
+      id: channels.id,
+      name: channels.name,
+      handle: channels.handle,
+      avatarUrl: channels.avatarUrl,
+      description: channels.description,
+      subscribers: sql<number>`(
+        select count(*)::int from ${subscriptions}
+        where ${subscriptions.channelId} = ${channelsIdRef}
+      )`,
+    })
+    .from(channels)
+    .where(
+      or(
+        ilike(channels.name, term),
+        ilike(channels.handle, term),
+        ilike(channels.description, term),
+      ),
+    )
+    .orderBy(desc(sql`(
+      select count(*)::int from ${subscriptions}
+      where ${subscriptions.channelId} = ${channelsIdRef}
+    )`))
+    .limit(limit);
+}
+
+export async function searchPlaylists(query: string, limit = 6) {
+  const term = `%${query}%`;
+
+  return db
+    .select({
+      id: playlists.id,
+      title: playlists.title,
+      description: playlists.description,
+      channelName: channels.name,
+      channelHandle: channels.handle,
+      videos: sql<number>`(
+        select count(*)::int from ${playlistVideos}
+        where ${playlistVideos.playlistId} = ${playlistsIdRef}
+      )`,
+      updatedAt: playlists.updatedAt,
+    })
+    .from(playlists)
+    .innerJoin(channels, eq(playlists.channelId, channels.id))
+    .where(
+      and(
+        eq(playlists.visibility, "public"),
+        or(
+          ilike(playlists.title, term),
+          ilike(playlists.description, term),
+        ),
+      ),
+    )
+    .orderBy(desc(playlists.updatedAt))
+    .limit(limit);
 }
 
 export async function listSubscribedChannels(userId: string) {
