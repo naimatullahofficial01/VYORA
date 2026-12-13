@@ -23,14 +23,14 @@ function SearchField() {
         router.push(query ? `/search?q=${encodeURIComponent(query)}` : "/search");
       }}
     >
-      <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+      <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
       <Input
         name="q"
         value={value}
         onChange={(event) => setValue(event.target.value)}
-        placeholder="Search videos"
+        placeholder="Search videos, channels…"
         aria-label="Search videos"
-        className="h-9 w-56 pl-8"
+        className="h-9 w-56 rounded-full border-transparent bg-secondary/70 pl-9 transition-colors focus-visible:border-ring focus-visible:bg-background md:w-72"
       />
     </form>
   );

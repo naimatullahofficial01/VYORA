@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/empty";
 import { Badge } from "@/components/ui/badge";
 import { RetryProcessingButton } from "@/components/retry-processing-button";
+import { formatDuration } from "@/components/video-card";
 import { auth } from "@/lib/auth";
 import { getOrCreateChannel } from "@/lib/channels";
 import {
@@ -215,6 +216,11 @@ export default async function LibraryPage({
                       <Video className="size-8" />
                     </div>
                   )}
+                  {video.durationSeconds ? (
+                    <span className="absolute bottom-2 right-2 rounded-md bg-black/80 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-white">
+                      {formatDuration(video.durationSeconds)}
+                    </span>
+                  ) : null}
                 </div>
               </Link>
               <CardContent className="p-4">

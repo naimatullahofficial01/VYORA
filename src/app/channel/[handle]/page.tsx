@@ -93,44 +93,55 @@ export default async function ChannelPage({
 
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-8">
-      <section className="flex flex-wrap items-start gap-5">
-        <div className="flex size-20 items-center justify-center rounded-full bg-muted text-2xl font-semibold">
-          {channel.name.slice(0, 1).toUpperCase()}
+      <section className="overflow-hidden rounded-2xl border bg-card">
+        <div className="relative h-28 w-full overflow-hidden sm:h-36">
+          <div className="brand-gradient absolute inset-0 opacity-90" />
+          <div className="absolute inset-0 hero-glow" />
         </div>
-        <div className="min-w-0 flex-1">
-          <h1 className="text-2xl font-semibold tracking-tight">{channel.name}</h1>
-          <p className="text-sm text-muted-foreground">@{channel.handle}</p>
-          <div className="mt-2 flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
-            <span className="inline-flex items-center gap-1">
-              <Users className="size-3.5" />
-              {subscriberCount} subscriber{subscriberCount === 1 ? "" : "s"}
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <CalendarDays className="size-3.5" />
-              Joined {channel.createdAt.toLocaleDateString()}
-            </span>
+        <div className="px-5 pb-5">
+          <div className="-mt-10 flex flex-wrap items-end gap-4">
+            <div className="flex size-20 items-center justify-center rounded-full border-4 border-card bg-muted text-2xl font-semibold shadow-sm sm:size-24">
+              {channel.name.slice(0, 1).toUpperCase()}
+            </div>
+            <div className="flex flex-1 flex-wrap items-center justify-end gap-2">
+              {!isOwner ? (
+                <SubscribeButton
+                  channelId={channel.id}
+                  initialSubscribed={subscribed}
+                  signedIn={Boolean(session)}
+                />
+              ) : null}
+              <a
+                href={`/channel/${channel.handle}/feed.xml`}
+                className="inline-flex items-center gap-1.5 rounded-md border px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                title="Subscribe via RSS"
+              >
+                <Rss className="size-4" />
+                RSS
+              </a>
+            </div>
           </div>
-          {channel.description ? (
-            <p className="mt-3 max-w-2xl whitespace-pre-wrap text-sm text-muted-foreground">
-              {channel.description}
-            </p>
-          ) : null}
+
+          <div className="mt-4 min-w-0">
+            <h1 className="text-2xl font-semibold tracking-tight">{channel.name}</h1>
+            <p className="text-sm text-muted-foreground">@{channel.handle}</p>
+            <div className="mt-2 flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
+              <span className="inline-flex items-center gap-1">
+                <Users className="size-3.5" />
+                {subscriberCount} subscriber{subscriberCount === 1 ? "" : "s"}
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <CalendarDays className="size-3.5" />
+                Joined {channel.createdAt.toLocaleDateString()}
+              </span>
+            </div>
+            {channel.description ? (
+              <p className="mt-3 max-w-2xl whitespace-pre-wrap text-sm text-muted-foreground">
+                {channel.description}
+              </p>
+            ) : null}
+          </div>
         </div>
-        {!isOwner ? (
-          <SubscribeButton
-            channelId={channel.id}
-            initialSubscribed={subscribed}
-            signedIn={Boolean(session)}
-          />
-        ) : null}
-        <a
-          href={`/channel/${channel.handle}/feed.xml`}
-          className="inline-flex items-center gap-1.5 rounded-md border px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-          title="Subscribe via RSS"
-        >
-          <Rss className="size-4" />
-          RSS
-        </a>
       </section>
 
       <h2 className="mt-10 text-lg font-semibold tracking-tight">Videos</h2>
@@ -150,7 +161,7 @@ export default async function ChannelPage({
           </EmptyHeader>
         </Empty>
       ) : (
-        <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {rows.map((video) => (
             <VideoCard key={video.id} video={video} />
           ))}
