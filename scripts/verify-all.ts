@@ -34,6 +34,7 @@ const SCRIPTS = [
   "verify:playlist-context",
   "verify:history",
   "verify:trending",
+  "verify:chapters",
 ];
 
 type Result = { name: string; ok: boolean; code: number; tail: string };

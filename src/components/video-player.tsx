@@ -43,6 +43,7 @@ export function VideoPlayer({
   initialPositionSeconds = 0,
   onDuration,
   captions = [],
+  onSeekReady,
 }: {
   src: string;
   poster?: string | null;
@@ -51,6 +52,7 @@ export function VideoPlayer({
   initialPositionSeconds?: number;
   onDuration?: (seconds: number) => void;
   captions?: CaptionTrack[];
+  onSeekReady?: (seek: (seconds: number) => void) => void;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -201,6 +203,17 @@ export function VideoPlayer({
     );
     revealControls();
   }, [revealControls]);
+
+  const seekTo = useCallback((seconds: number) => {
+    const video = videoRef.current;
+    if (!video) return;
+    video.currentTime = Math.max(0, seconds);
+    revealControls();
+  }, [revealControls]);
+
+  useEffect(() => {
+    onSeekReady?.(seekTo);
+  }, [onSeekReady, seekTo]);
 
   const toggleMute = useCallback(() => {
     const video = videoRef.current;

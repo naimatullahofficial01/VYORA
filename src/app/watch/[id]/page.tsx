@@ -12,7 +12,7 @@ import { SaveVideoButton } from "@/components/save-video-button";
 import { SaveToPlaylistButton } from "@/components/save-to-playlist-button";
 import { SubscribeButton } from "@/components/subscribe-button";
 import { VideoCard } from "@/components/video-card";
-import { VideoPlayer } from "@/components/video-player";
+import { WatchPlayer } from "@/components/watch-player";
 import { ViewTracker } from "@/components/view-tracker";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -30,6 +30,7 @@ import { videos } from "@/lib/db/schema/app-schema";import {
   listVideoCommentsPage,
 } from "@/lib/queries";
 import { categoryLabel } from "@/lib/categories";
+import { parseChapters } from "@/lib/chapters";
 import { getSiteUrl } from "@/lib/site-url";
 
 export async function generateMetadata({
@@ -156,6 +157,9 @@ export default async function WatchPage({
     label: caption.label,
   }));
 
+  const chapters =
+    video.status === "ready" ? parseChapters(video.description) : [];
+
   const initialComments: CommentDto[] = commentPage.comments.map((comment) => ({
     id: comment.id,
     videoId: comment.videoId,
@@ -176,24 +180,23 @@ export default async function WatchPage({
     <main className="mx-auto w-full max-w-6xl px-4 py-8">
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0">
-          <div className="overflow-hidden rounded-xl border bg-black shadow-sm">
-            {video.status === "ready" && video.playbackUrl ? (
-              <VideoPlayer
-                src={video.playbackUrl}
-                poster={video.thumbnailUrl}
-                videoId={video.id}
-                trackProgress={Boolean(session)}
-                initialPositionSeconds={historyEntry?.positionSeconds ?? 0}
-                captions={captions}
-              />
-            ) : (
-              <div className="flex aspect-video w-full items-center justify-center bg-muted text-sm text-muted-foreground">
-                {video.status === "failed"
-                  ? "This video could not be processed."
-                  : "This video is still processing."}
-              </div>
-            )}
-          </div>
+          {video.status === "ready" && video.playbackUrl ? (
+            <WatchPlayer
+              src={video.playbackUrl}
+              poster={video.thumbnailUrl}
+              videoId={video.id}
+              trackProgress={Boolean(session)}
+              initialPositionSeconds={historyEntry?.positionSeconds ?? 0}
+              captions={captions}
+              chapters={chapters}
+            />
+          ) : (
+            <div className="flex aspect-video w-full items-center justify-center rounded-xl border bg-muted text-sm text-muted-foreground">
+              {video.status === "failed"
+                ? "This video could not be processed."
+                : "This video is still processing."}
+            </div>
+          )}
 
           {video.visibility === "public" ? (
             <ViewTracker videoId={video.id} />
