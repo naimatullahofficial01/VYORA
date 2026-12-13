@@ -12,6 +12,7 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { VideoCard } from "@/components/video-card";
+import { ShortsShelf } from "@/components/shorts-shelf";
 import { auth } from "@/lib/auth";
 import { CATEGORIES, categoryLabel, isCategorySlug } from "@/lib/categories";
 import {
@@ -19,6 +20,7 @@ import {
   listCategories,
   listContinueWatching,
   listPublicVideos,
+  listShorts,
   listSubscriptionFeed,
 } from "@/lib/queries";
 
@@ -37,7 +39,7 @@ export default async function HomePage({
   const page = Math.max(1, Number.parseInt(pageParam ?? "1", 10) || 1);
   const offset = (page - 1) * PAGE_SIZE;
 
-  const [latest, total, categories, continueWatching, subscribed] =
+  const [latest, total, categories, continueWatching, subscribed, shorts] =
     await Promise.all([
       listPublicVideos(PAGE_SIZE, offset, {
         category: activeCategory,
@@ -47,6 +49,7 @@ export default async function HomePage({
       listCategories(),
       session ? listContinueWatching(session.user.id) : Promise.resolve([]),
       session ? listSubscriptionFeed(session.user.id, 12) : Promise.resolve([]),
+      listShorts(12),
     ]);
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -216,6 +219,17 @@ export default async function HomePage({
             ))}
           </div>
         </section>
+      ) : null}
+
+      {!activeCategory && page === 1 && shorts.length > 0 ? (
+        <ShortsShelf
+          shorts={shorts.map((short) => ({
+            id: short.id,
+            title: short.title,
+            thumbnailUrl: short.thumbnailUrl,
+            channelName: short.channelName,
+          }))}
+        />
       ) : null}
 
       <div className="flex flex-wrap items-center justify-between gap-3">

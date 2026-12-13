@@ -115,9 +115,16 @@ function ShortVideo({
   );
 }
 
-export function ShortsFeed({ shorts }: { shorts: ShortItem[] }) {
+export function ShortsFeed({
+  shorts,
+  startIndex = 0,
+}: {
+  shorts: ShortItem[];
+  startIndex?: number;
+}) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const [activeIndex, setActiveIndex] = useState(0);
+  const initialIndex = Math.max(0, Math.min(shorts.length - 1, startIndex));
+  const [activeIndex, setActiveIndex] = useState(initialIndex);
   const [muted, setMuted] = useState(true);
 
   const scrollTo = useCallback((index: number) => {
@@ -137,6 +144,12 @@ export function ShortsFeed({ shorts }: { shorts: ShortItem[] }) {
     container.addEventListener("scroll", onScroll, { passive: true });
     return () => container.removeEventListener("scroll", onScroll);
   }, []);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container || initialIndex === 0) return;
+    container.scrollTop = initialIndex * container.clientHeight;
+  }, [initialIndex]);
 
   return (
     <div className="relative h-[calc(100dvh-3.5rem-4rem)] w-full bg-black lg:h-[calc(100dvh-3.5rem)]">

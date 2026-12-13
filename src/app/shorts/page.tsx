@@ -18,7 +18,12 @@ export const metadata: Metadata = {
   description: "Quick vertical videos on VYORA.",
 };
 
-export default async function ShortsPage() {
+export default async function ShortsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ v?: string }>;
+}) {
+  const { v } = await searchParams;
   const shorts = await listShorts(30);
 
   if (shorts.length === 0) {
@@ -48,9 +53,12 @@ export default async function ShortsPage() {
     );
   }
 
+  const startIndex = v ? Math.max(0, shorts.findIndex((s) => s.id === v)) : 0;
+
   return (
     <main className="-mt-8">
       <ShortsFeed
+        startIndex={startIndex}
         shorts={shorts.map((short) => ({
           id: short.id,
           title: short.title,
