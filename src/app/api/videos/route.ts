@@ -17,6 +17,7 @@ const createSchema = z.object({
   visibility: z.enum(["private", "unlisted", "public"]).default("private"),
   category: z.string().trim().max(40).optional(),
   tags: z.array(z.string()).max(30).default([]),
+  format: z.enum(["long", "short"]).default("long"),
 });
 
 const querySchema = z.object({
@@ -89,6 +90,7 @@ export async function POST(request: Request) {
       description: parsed.data.description,
       category: parsed.data.category ?? "general",
       tags: normalizeTags(parsed.data.tags),
+      format: parsed.data.format,
       provider: provider.name,
       originalFileName: parsed.data.fileName,
       originalSizeBytes: parsed.data.sizeBytes ?? null,

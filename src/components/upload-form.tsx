@@ -29,6 +29,7 @@ export function UploadForm() {
   const [description, setDescription] = useState("");
   const [category, setCategory] = useState<string>("technology");
   const [tags, setTags] = useState("");
+  const [format, setFormat] = useState("long");
   const [visibility, setVisibility] = useState("private");
   const [state, setState] = useState<UploadState>("idle");
   const [progress, setProgress] = useState(0);
@@ -86,6 +87,7 @@ export function UploadForm() {
           sizeBytes: file.size,
           visibility,
           category,
+          format,
           tags: tags
             .split(",")
             .map((tag) => tag.trim())
@@ -200,8 +202,23 @@ export function UploadForm() {
       </Field>
 
       <Field>
-        <FieldLabel htmlFor="video-category">Category</FieldLabel>
-        <Select value={category} onValueChange={setCategory} disabled={busy}>
+        <FieldLabel htmlFor="video-format">Format</FieldLabel>
+        <Select value={format} onValueChange={setFormat} disabled={busy}>
+          <SelectTrigger id="video-format">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="long">Long-form video</SelectItem>
+            <SelectItem value="short">Short (vertical)</SelectItem>
+          </SelectContent>
+        </Select>
+        <FieldDescription>
+          Shorts appear in the vertical Shorts feed.
+        </FieldDescription>
+      </Field>
+
+      <Field>
+        <FieldLabel htmlFor="video-category">Category</FieldLabel>        <Select value={category} onValueChange={setCategory} disabled={busy}>
           <SelectTrigger id="video-category">
             <SelectValue />
           </SelectTrigger>

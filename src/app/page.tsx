@@ -40,8 +40,11 @@ export default async function HomePage({
 
   const [latest, total, categories, continueWatching, subscribed] =
     await Promise.all([
-      listPublicVideos(PAGE_SIZE, offset, { category: activeCategory }),
-      countPublicVideos({ category: activeCategory }),
+      listPublicVideos(PAGE_SIZE, offset, {
+        category: activeCategory,
+        format: "long",
+      }),
+      countPublicVideos({ category: activeCategory, format: "long" }),
       listCategories(),
       session ? listContinueWatching(session.user.id) : Promise.resolve([]),
       session ? listSubscriptionFeed(session.user.id, 12) : Promise.resolve([]),

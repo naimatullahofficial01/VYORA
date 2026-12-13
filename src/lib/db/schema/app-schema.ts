@@ -47,6 +47,8 @@ export const notificationKind = pgEnum("notification_kind", [
 
 export const videoCaptionKind = pgEnum("caption_kind", ["manual", "auto"]);
 
+export const videoFormat = pgEnum("video_format", ["long", "short"]);
+
 export const channels = pgTable(
   "channels",
   {
@@ -90,6 +92,7 @@ export const videos = pgTable(
       .array()
       .notNull()
       .default(sql`'{}'::text[]`),
+    format: videoFormat("format").notNull().default("long"),
     visibility: videoVisibility("visibility").notNull().default("private"),
     status: videoStatus("status").notNull().default("uploading"),
     provider: videoProvider("provider").notNull().default("cloudflare_stream"),

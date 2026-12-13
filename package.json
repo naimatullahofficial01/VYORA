@@ -14,6 +14,7 @@
     "verify:phase02": "bun run scripts/verify-phase02.ts",
     "verify:phase03": "bun run scripts/verify-phase03.ts",
     "verify:phase04": "bun run scripts/verify-phase04.ts",
+    "verify:shorts": "bun run scripts/verify-shorts.ts",
     "smoke:phase03": "bun run scripts/smoke-phase03.ts",
     "verify:pipeline": "bun run scripts/verify-pipeline.ts"
   },

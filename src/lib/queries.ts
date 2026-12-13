@@ -43,6 +43,7 @@ export const publicVideoSelect = {
   channelHandle: channels.handle,
   category: videos.category,
   tags: videos.tags,
+  format: videos.format,
   viewCount: sql<number>`(
     select count(*)::int
     from ${videoViews}
@@ -53,7 +54,7 @@ export const publicVideoSelect = {
 export async function listPublicVideos(
   limit = 24,
   offset = 0,
-  options: { category?: string; tag?: string } = {},
+  options: { category?: string; tag?: string; format?: "long" | "short" } = {},
 ) {
   const filters = [
     eq(videos.visibility, "public"),
@@ -61,6 +62,7 @@ export async function listPublicVideos(
   ];
   if (options.category) filters.push(eq(videos.category, options.category));
   if (options.tag) filters.push(sql`${options.tag} = any(${videos.tags})`);
+  if (options.format) filters.push(eq(videos.format, options.format));
 
   return db
     .select(publicVideoSelect)
@@ -72,8 +74,29 @@ export async function listPublicVideos(
     .offset(offset);
 }
 
+export async function listShorts(limit = 20, offset = 0) {
+  return db
+    .select({
+      ...publicVideoSelect,
+      playbackUrl: videos.playbackUrl,
+      description: videos.description,
+    })
+    .from(videos)
+    .innerJoin(channels, eq(videos.channelId, channels.id))
+    .where(
+      and(
+        eq(videos.visibility, "public"),
+        eq(videos.status, "ready"),
+        eq(videos.format, "short"),
+      ),
+    )
+    .orderBy(desc(videos.publishedAt))
+    .limit(limit)
+    .offset(offset);
+}
+
 export async function countPublicVideos(
-  options: { category?: string; tag?: string } = {},
+  options: { category?: string; tag?: string; format?: "long" | "short" } = {},
 ) {
   const filters = [
     eq(videos.visibility, "public"),
@@ -81,6 +104,7 @@ export async function countPublicVideos(
   ];
   if (options.category) filters.push(eq(videos.category, options.category));
   if (options.tag) filters.push(sql`${options.tag} = any(${videos.tags})`);
+  if (options.format) filters.push(eq(videos.format, options.format));
 
   const [row] = await db
     .select({ count: sql<number>`count(*)::int` })
