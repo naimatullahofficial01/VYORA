@@ -1,7 +1,7 @@
 import { formatDistanceToNow } from "date-fns";
 import Link from "next/link";
 import { headers } from "next/headers";
-import { ChevronLeft, ChevronRight, Play, PlayCircle, TrendingUp, Video } from "lucide-react";
+import { ChevronLeft, ChevronRight, Play, PlayCircle, Sparkles, TrendingUp, Video } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Empty,
@@ -116,6 +116,34 @@ export default async function HomePage({
                   </Link>
                 </Button>
               </div>
+            </div>
+          </div>
+        </section>
+      ) : null}
+
+      {!session ? (
+        <section className="mb-10 overflow-hidden rounded-2xl border bg-card">
+          <div className="flex flex-col gap-5 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8">
+            <div className="max-w-xl">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
+                <Sparkles className="size-3.5" />
+                Free to join
+              </span>
+              <h2 className="mt-3 text-xl font-semibold tracking-tight sm:text-2xl">
+                Your place to watch and publish video
+              </h2>
+              <p className="mt-1.5 text-sm text-muted-foreground">
+                Create an account to follow channels, save videos and pick up
+                where you left off on any device.
+              </p>
+            </div>
+            <div className="flex shrink-0 flex-wrap gap-2">
+              <Button asChild size="lg">
+                <Link href="/auth/sign-up">Create free account</Link>
+              </Button>
+              <Button asChild size="lg" variant="outline">
+                <Link href="/auth/sign-in">Sign in</Link>
+              </Button>
             </div>
           </div>
         </section>
