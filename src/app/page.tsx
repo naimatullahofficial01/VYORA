@@ -1,9 +1,8 @@
 import { formatDistanceToNow } from "date-fns";
 import Link from "next/link";
 import { headers } from "next/headers";
-import { ChevronLeft, ChevronRight, PlayCircle, TrendingUp, Video } from "lucide-react";
+import { ChevronLeft, ChevronRight, Play, PlayCircle, TrendingUp, Video } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import {
   Empty,
   EmptyContent,
@@ -64,50 +63,110 @@ export default async function HomePage({
     return query ? `/?${query}` : "/";
   };
 
+  const showHero = !activeCategory && page === 1 && latest.length > 0;
+  const featured = showHero ? latest[0] : null;
+  const gridVideos = showHero ? latest.slice(1) : latest;
+
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-8">
+      {featured ? (
+        <section className="relative mb-12 overflow-hidden rounded-2xl border border-border/70 bg-card shadow-sm">
+          <div className="relative aspect-[16/10] w-full sm:aspect-[21/9]">
+            {featured.thumbnailUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={featured.thumbnailUrl}
+                alt={featured.title}
+                className="size-full object-cover"
+              />
+            ) : (
+              <div className="brand-gradient size-full opacity-90" />
+            )}
+            <div className="absolute inset-0 hero-glow" />
+            <div className="absolute inset-0 hero-scrim" />
+            <div className="absolute inset-x-0 bottom-0 p-5 sm:p-9">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-medium text-white backdrop-blur">
+                <TrendingUp className="size-3.5" />
+                Featured today
+              </span>
+              <h1 className="mt-3 max-w-2xl text-balance text-2xl font-bold tracking-tight text-white sm:text-4xl">
+                {featured.title}
+              </h1>
+              <p className="mt-2 text-sm text-white/80">
+                {featured.channelName}
+                {featured.publishedAt
+                  ? ` · ${formatDistanceToNow(featured.publishedAt, { addSuffix: true })}`
+                  : ""}
+              </p>
+              <div className="mt-5 flex flex-wrap items-center gap-2">
+                <Button asChild size="lg" className="gap-2">
+                  <Link href={`/watch/${featured.id}`}>
+                    <Play className="size-4" fill="currentColor" />
+                    Play now
+                  </Link>
+                </Button>
+                <Button
+                  asChild
+                  size="lg"
+                  variant="secondary"
+                  className="bg-white/15 text-white backdrop-blur hover:bg-white/25"
+                >
+                  <Link href={`/channel/${featured.channelHandle}`}>
+                    {featured.channelName}
+                  </Link>
+                </Button>
+              </div>
+            </div>
+          </div>
+        </section>
+      ) : null}
+
       {continueWatching.length > 0 ? (
         <section className="mb-10">
           <h2 className="text-lg font-semibold tracking-tight">Continue watching</h2>
-          <div className="mt-4 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {continueWatching.map((entry) => (
-              <Card key={entry.id} className="overflow-hidden pt-0">
-                <Link href={`/watch/${entry.id}`} className="block">
-                  <div className="relative aspect-video w-full bg-muted">
-                    {entry.thumbnailUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={entry.thumbnailUrl}
-                        alt={entry.title}
-                        className="size-full object-cover"
-                      />
-                    ) : (
-                      <div className="flex size-full items-center justify-center text-muted-foreground">
-                        <PlayCircle className="size-10" />
-                      </div>
-                    )}
-                    <div className="absolute inset-x-0 bottom-0 h-1 bg-black/40">
-                      <div
-                        className="h-full bg-brand-cyan"
-                        style={{
-                          width: `${progressPercent(entry.positionSeconds, entry.durationSeconds)}%`,
-                        }}
-                      />
+              <Link
+                key={entry.id}
+                href={`/watch/${entry.id}`}
+                className="media-card group block"
+              >
+                <div className="relative aspect-video w-full overflow-hidden bg-muted">
+                  {entry.thumbnailUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={entry.thumbnailUrl}
+                      alt={entry.title}
+                      className="media-zoom size-full object-cover"
+                    />
+                  ) : (
+                    <div className="flex size-full items-center justify-center text-muted-foreground">
+                      <PlayCircle className="size-10" />
                     </div>
+                  )}
+                  <div className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-0 transition-opacity duration-300 group-hover:opacity-100">
+                    <span className="flex size-11 items-center justify-center rounded-full bg-background/90 text-foreground shadow-lg backdrop-blur">
+                      <Play className="size-4 translate-x-0.5" fill="currentColor" />
+                    </span>
                   </div>
-                </Link>
-                <CardContent className="p-4">
-                  <Link
-                    href={`/watch/${entry.id}`}
-                    className="line-clamp-2 text-sm font-medium hover:underline"
-                  >
+                  <div className="absolute inset-x-0 bottom-0 h-1 bg-black/40">
+                    <div
+                      className="h-full bg-brand-cyan"
+                      style={{
+                        width: `${progressPercent(entry.positionSeconds, entry.durationSeconds)}%`,
+                      }}
+                    />
+                  </div>
+                </div>
+                <div className="p-3.5">
+                  <p className="line-clamp-2 text-sm font-medium leading-snug tracking-tight">
                     {entry.title}
-                  </Link>
+                  </p>
                   <p className="mt-1 text-xs text-muted-foreground">
                     {formatDistanceToNow(entry.watchedAt, { addSuffix: true })}
                   </p>
-                </CardContent>
-              </Card>
+                </div>
+              </Link>
             ))}
           </div>
         </section>
@@ -123,7 +182,7 @@ export default async function HomePage({
               <Link href="/subscriptions">See all</Link>
             </Button>
           </div>
-          <div className="mt-4 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {subscribed.map((video) => (
               <VideoCard key={video.id} video={video} />
             ))}
@@ -132,9 +191,9 @@ export default async function HomePage({
       ) : null}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">
+        <h2 className="text-2xl font-semibold tracking-tight">
           {activeCategory ? categoryLabel(activeCategory) : "Latest videos"}
-        </h1>
+        </h2>
         <Button asChild variant="secondary" size="sm" className="gap-1.5 rounded-full">
           <Link href="/trending">
             <TrendingUp className="size-4" />
@@ -188,10 +247,18 @@ export default async function HomePage({
             </div>
           </EmptyContent>
         </Empty>
+      ) : gridVideos.length === 0 ? (
+        <p className="mt-6 text-sm text-muted-foreground">
+          That&apos;s everything for now.{" "}
+          <Link href="/trending" className="font-medium text-primary hover:underline">
+            Browse trending
+          </Link>{" "}
+          or upload something new.
+        </p>
       ) : (
         <>
-          <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {latest.map((video) => (
+          <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {gridVideos.map((video) => (
               <VideoCard key={video.id} video={video} />
             ))}
           </div>

@@ -12,15 +12,19 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { NotificationsBell } from "@/components/notifications-bell";
+import { MainNav } from "@/components/main-nav";
 import { SearchInput } from "@/components/search-input";
 import { auth } from "@/lib/auth";
 
 export async function SiteHeader() {
   const session = await auth.api.getSession({ headers: await headers() });
   return (
-    <header className="sticky top-0 z-40 border-b bg-background/95 backdrop-blur">
-      <div className="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4">
-        <Link href="/" className="flex shrink-0 items-center gap-2 font-semibold">
+    <header className="sticky top-0 z-40 border-b bg-background/80 backdrop-blur-lg supports-[backdrop-filter]:bg-background/60">
+      <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4">
+        <Link
+          href="/"
+          className="flex shrink-0 items-center gap-2 font-semibold transition-opacity hover:opacity-90"
+        >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/brand/vyora-mark.png"
@@ -34,36 +38,7 @@ export async function SiteHeader() {
           </span>
         </Link>
 
-        <nav className="ml-2 hidden items-center gap-1 sm:flex">
-          <Button asChild variant="ghost" size="sm">
-            <Link href="/trending">Trending</Link>
-          </Button>
-          <Button asChild variant="ghost" size="sm">
-            <Link href="/shorts">Shorts</Link>
-          </Button>
-          <Button asChild variant="ghost" size="sm">
-            <Link href="/library">Library</Link>
-          </Button>
-          <Button asChild variant="ghost" size="sm">
-            <Link href="/subscriptions">Subscriptions</Link>
-          </Button>
-          <Button asChild variant="ghost" size="sm">
-            <Link href="/history">History</Link>
-          </Button>
-          <Button asChild variant="ghost" size="sm">
-            <Link href="/saved">Saved</Link>
-          </Button>
-          {session ? (
-            <Button asChild variant="ghost" size="sm">
-              <Link href="/playlists">Playlists</Link>
-            </Button>
-          ) : null}
-          {session ? (
-            <Button asChild variant="ghost" size="sm">
-              <Link href="/studio">Studio</Link>
-            </Button>
-          ) : null}
-        </nav>
+        <MainNav signedIn={Boolean(session)} />
 
         <div className="ml-auto flex items-center gap-2">
           <SearchInput />
@@ -91,7 +66,7 @@ export async function SiteHeader() {
               <Button
                 variant="ghost"
                 size="icon"
-                className="sm:hidden"
+                className="lg:hidden"
                 aria-label="Menu"
               >
                 <Menu className="size-5" />

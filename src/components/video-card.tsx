@@ -1,8 +1,7 @@
 import { formatDistanceToNow } from "date-fns";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { PlayCircle } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
+import { Play } from "lucide-react";
 
 export type VideoCardData = {
   id: string;
@@ -42,10 +41,19 @@ export function VideoCard({
   action?: ReactNode;
 }) {
   const srcSet = thumbnailSrcSet(video.thumbnailUrl);
+  const meta = [
+    typeof video.viewCount === "number"
+      ? `${formatViews(video.viewCount)} ${video.viewCount === 1 ? "view" : "views"}`
+      : null,
+    video.publishedAt
+      ? formatDistanceToNow(video.publishedAt, { addSuffix: true })
+      : "Draft",
+  ].filter(Boolean);
+
   return (
-    <Card className="group overflow-hidden pt-0">
+    <article className="media-card group">
       <Link href={`/watch/${video.id}`} className="block">
-        <div className="relative aspect-video w-full bg-muted">
+        <div className="relative aspect-video w-full overflow-hidden bg-muted">
           {video.thumbnailUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
@@ -61,61 +69,76 @@ export function VideoCard({
               height={360}
               loading="lazy"
               decoding="async"
-              className="size-full object-cover"
+              className="media-zoom size-full object-cover"
             />
           ) : (
             <div className="flex size-full items-center justify-center text-muted-foreground">
-              <PlayCircle className="size-10" />
+              <Play className="size-10" />
             </div>
           )}
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-0 transition-opacity duration-300 group-hover:opacity-100">
+            <span className="flex size-12 items-center justify-center rounded-full bg-background/90 text-foreground shadow-lg backdrop-blur">
+              <Play className="size-5 translate-x-0.5" fill="currentColor" />
+            </span>
+          </div>
           {video.durationSeconds ? (
-            <span className="absolute bottom-1.5 right-1.5 rounded bg-black/75 px-1.5 py-0.5 text-xs font-medium text-white">
+            <span className="absolute bottom-2 right-2 rounded-md bg-black/80 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-white backdrop-blur-sm">
               {formatDuration(video.durationSeconds)}
             </span>
           ) : null}
         </div>
       </Link>
-      <CardContent className="flex gap-3 p-4">
+      <div className="flex gap-3 p-3.5">
+        <Link
+          href={`/channel/${video.channelHandle}`}
+          aria-label={video.channelName}
+          className="flex size-9 shrink-0 items-center justify-center rounded-full bg-secondary text-sm font-semibold text-secondary-foreground transition-colors hover:bg-accent"
+        >
+          {video.channelName.slice(0, 1).toUpperCase()}
+        </Link>
         <div className="min-w-0 flex-1">
           <Link
             href={`/watch/${video.id}`}
-            className="line-clamp-2 text-sm font-medium leading-snug hover:underline"
+            className="line-clamp-2 text-sm font-medium leading-snug tracking-tight hover:text-primary"
           >
             {video.title}
           </Link>
           <Link
             href={`/channel/${video.channelHandle}`}
-            className="mt-1 block truncate text-xs text-muted-foreground hover:text-foreground hover:underline"
+            className="mt-1 block truncate text-xs text-muted-foreground transition-colors hover:text-foreground"
           >
             {video.channelName}
           </Link>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            {video.publishedAt
-              ? formatDistanceToNow(video.publishedAt, { addSuffix: true })
-              : "Draft"}
+          <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
+            {meta.map((part, index) => (
+              <span key={part} className="inline-flex items-center gap-1.5">
+                {index > 0 ? (
+                  <span aria-hidden className="size-0.5 rounded-full bg-current opacity-60" />
+                ) : null}
+                {part}
+              </span>
+            ))}
           </p>
-          {typeof video.viewCount === "number" ? (
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              {formatViews(video.viewCount)}{" "}
-              {video.viewCount === 1 ? "view" : "views"}
-            </p>
-          ) : null}
         </div>
         {action ? <div className="shrink-0">{action}</div> : null}
-      </CardContent>
-    </Card>
+      </div>
+    </article>
   );
 }
 
 export function VideoCardSkeleton() {
   return (
-    <Card className="overflow-hidden pt-0">
-      <div className="aspect-video w-full bg-muted" />
-      <CardContent className="space-y-2 p-4">
-        <div className="h-4 w-3/4 rounded bg-muted" />
-        <div className="h-3 w-1/3 rounded bg-muted" />
-      </CardContent>
-    </Card>
+    <article className="media-card">
+      <div className="aspect-video w-full animate-pulse bg-muted" />
+      <div className="flex gap-3 p-3.5">
+        <div className="size-9 shrink-0 animate-pulse rounded-full bg-muted" />
+        <div className="flex-1 space-y-2">
+          <div className="h-4 w-3/4 animate-pulse rounded bg-muted" />
+          <div className="h-3 w-1/3 animate-pulse rounded bg-muted" />
+        </div>
+      </div>
+    </article>
   );
 }
 
