@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { BarChart3, Eye, MessageSquare, ThumbsUp, Users } from "lucide-react";
-import { StudioViewsChart, type ViewsPoint } from "@/components/studio-views-chart";
+import { StudioViewsChart } from "@/components/studio-views-chart";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -25,6 +25,7 @@ import {
 import { auth } from "@/lib/auth";
 import { getOrCreateChannel } from "@/lib/channels";
 import { getChannelTotals, getStudioStats, getViewsOverTime } from "@/lib/queries";
+import { fillSeries, formatWatchTime } from "@/lib/views-series";
 
 export const metadata: Metadata = {
   title: "Studio",
@@ -82,6 +83,20 @@ export default async function StudioPage() {
         />
       </div>
 
+      <Card className="mt-4">
+        <CardContent className="flex items-center justify-between p-5">
+          <div>
+            <p className="text-xs text-muted-foreground">Watch time</p>
+            <p className="text-xl font-semibold tabular-nums">
+              {formatWatchTime(totals.watchSeconds)}
+            </p>
+          </div>
+          <span className="text-xs text-muted-foreground">
+            across {totals.videos} video{totals.videos === 1 ? "" : "s"}
+          </span>
+        </CardContent>
+      </Card>
+
       <Card className="mt-6">
         <CardHeader>
           <CardTitle className="text-base">Views over time</CardTitle>
@@ -128,6 +143,7 @@ export default async function StudioPage() {
                   <TableHead className="text-right">Likes</TableHead>
                   <TableHead className="text-right">Comments</TableHead>
                   <TableHead className="text-right">Status</TableHead>
+                  <TableHead className="text-right">Analytics</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -135,7 +151,7 @@ export default async function StudioPage() {
                   <TableRow key={row.id}>
                     <TableCell className="max-w-[280px]">
                       <Link
-                        href={`/watch/${row.id}`}
+                        href={`/studio/${row.id}`}
                         className="line-clamp-1 font-medium hover:underline"
                       >
                         {row.title}
@@ -155,6 +171,11 @@ export default async function StudioPage() {
                     </TableCell>
                     <TableCell className="text-right capitalize">
                       {row.status}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Button asChild variant="ghost" size="sm">
+                        <Link href={`/studio/${row.id}`}>View</Link>
+                      </Button>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -189,21 +210,4 @@ function StatCard({
       </CardContent>
     </Card>
   );
-}
-
-function fillSeries(
-  rows: { day: string; views: number }[],
-  days: number,
-): ViewsPoint[] {
-  const counts = new Map(rows.map((row) => [row.day, row.views]));
-  const out: ViewsPoint[] = [];
-
-  for (let offset = days - 1; offset >= 0; offset -= 1) {
-    const date = new Date();
-    date.setDate(date.getDate() - offset);
-    const key = date.toISOString().slice(0, 10);
-    out.push({ day: key, views: counts.get(key) ?? 0 });
-  }
-
-  return out;
 }

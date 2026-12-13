@@ -17,7 +17,8 @@
     "verify:shorts": "bun run scripts/verify-shorts.ts",
     "verify:security": "bun run scripts/verify-security.ts",
     "smoke:phase03": "bun run scripts/smoke-phase03.ts",
-    "verify:pipeline": "bun run scripts/verify-pipeline.ts"
+    "verify:pipeline": "bun run scripts/verify-pipeline.ts",
+    "verify:studio": "bun run scripts/verify-studio.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1189.0",
