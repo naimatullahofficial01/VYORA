@@ -111,6 +111,9 @@ $RECYCLE.BIN/
 # local files
 .local
 
+# local video storage (development fallback for the video pipeline)
+.storage/
+
 # Ideavo specific
 .ideavo/project
 # next-agents-md

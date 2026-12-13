@@ -1,0 +1,110 @@
+import { eq } from "drizzle-orm";
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { auth } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { videos } from "@/lib/db/schema/app-schema";
+import { getVideoProvider } from "@/lib/video";
+
+const updateSchema = z.object({
+  title: z.string().trim().min(1).max(120).optional(),
+  description: z.string().trim().max(5000).optional(),
+  visibility: z.enum(["private", "unlisted", "public"]).optional(),
+});
+
+export async function GET(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  const { id } = await params;
+  const session = await auth.api.getSession({ headers: request.headers });
+
+  const video = await db.query.videos.findFirst({
+    where: eq(videos.id, id),
+    with: { channel: true },
+  });
+  if (!video) {
+    return NextResponse.json({ error: "Video not found." }, { status: 404 });
+  }
+
+  const isOwner = session?.user.id === video.channel.userId;
+  if (video.visibility !== "public" && !isOwner) {
+    return NextResponse.json({ error: "Video not found." }, { status: 404 });
+  }
+
+  return NextResponse.json({ video });
+}
+
+export async function PATCH(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  const session = await auth.api.getSession({ headers: request.headers });
+  if (!session) {
+    return NextResponse.json({ error: "Sign in to edit videos." }, { status: 401 });
+  }
+
+  const { id } = await params;
+  const video = await db.query.videos.findFirst({
+    where: eq(videos.id, id),
+    with: { channel: true },
+  });
+  if (!video || video.channel.userId !== session.user.id) {
+    return NextResponse.json({ error: "Video not found." }, { status: 404 });
+  }
+
+  const parsed = updateSchema.safeParse(await request.json());
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message ?? "Invalid video details." },
+      { status: 400 },
+    );
+  }
+
+  const [updated] = await db
+    .update(videos)
+    .set({
+      ...parsed.data,
+      publishedAt:
+        parsed.data.visibility === "public" && !video.publishedAt
+          ? new Date()
+          : video.publishedAt,
+      updatedAt: new Date(),
+    })
+    .where(eq(videos.id, id))
+    .returning();
+
+  return NextResponse.json({ video: updated });
+}
+
+export async function DELETE(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  const session = await auth.api.getSession({ headers: request.headers });
+  if (!session) {
+    return NextResponse.json({ error: "Sign in to delete videos." }, { status: 401 });
+  }
+
+  const { id } = await params;
+  const video = await db.query.videos.findFirst({
+    where: eq(videos.id, id),
+    with: { channel: true },
+  });
+  if (!video || video.channel.userId !== session.user.id) {
+    return NextResponse.json({ error: "Video not found." }, { status: 404 });
+  }
+
+  await db.delete(videos).where(eq(videos.id, id));
+
+  try {
+    await getVideoProvider().deleteAsset({
+      videoId: video.id,
+      providerUid: video.sourceUid ?? undefined,
+    });
+  } catch {
+    // The database record is gone; a stale remote asset is not worth failing on.
+  }
+
+  return NextResponse.json({ ok: true });
+}

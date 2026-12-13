@@ -1,65 +1,125 @@
-import Image from "next/image";
+import { formatDistanceToNow } from "date-fns";
+import Link from "next/link";
+import { AlertCircle, PlayCircle, Video } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
+import { db } from "@/lib/db";
+import { channels, videos } from "@/lib/db/schema/app-schema";
+import { desc, eq } from "drizzle-orm";
 
-export default function Home() {
+export default async function HomePage() {
+  const rows = await db
+    .select({
+      id: videos.id,
+      title: videos.title,
+      thumbnailUrl: videos.thumbnailUrl,
+      durationSeconds: videos.durationSeconds,
+      publishedAt: videos.publishedAt,
+      channelName: channels.name,
+      channelHandle: channels.handle,
+    })
+    .from(videos)
+    .innerJoin(channels, eq(videos.channelId, channels.id))
+    .where(eq(videos.visibility, "public"))
+    .orderBy(desc(videos.publishedAt))
+    .limit(24);
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <main className="mx-auto w-full max-w-6xl px-4 py-8">
+      <h1 className="text-2xl font-semibold tracking-tight">Latest videos</h1>
+
+      {rows.length === 0 ? (
+        <Empty className="mt-8 border border-dashed">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <Video className="size-6" />
+            </EmptyMedia>
+            <EmptyTitle>No public videos yet</EmptyTitle>
+            <EmptyDescription>
+              Upload your first video and publish it to see it here.
+            </EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            <div className="flex gap-2">
+              <Button asChild size="sm">
+                <Link href="/upload">Upload a video</Link>
+              </Button>
+            </div>
+          </EmptyContent>
+        </Empty>
+      ) : (
+        <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          {rows.map((video) => (
+            <Card key={video.id} className="overflow-hidden pt-0">
+              <Link href={`/watch/${video.id}`} className="block">
+                <div className="relative aspect-video w-full bg-muted">
+                  {video.thumbnailUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={video.thumbnailUrl}
+                      alt={video.title}
+                      className="size-full object-cover"
+                    />
+                  ) : (
+                    <div className="flex size-full items-center justify-center text-muted-foreground">
+                      <PlayCircle className="size-10" />
+                    </div>
+                  )}
+                </div>
+              </Link>
+              <CardContent className="flex gap-3 p-4">
+                <div className="min-w-0 flex-1">
+                  <Link
+                    href={`/watch/${video.id}`}
+                    className="line-clamp-2 text-sm font-medium hover:underline"
+                  >
+                    {video.title}
+                  </Link>
+                  <p className="mt-1 truncate text-xs text-muted-foreground">
+                    {video.channelName}
+                  </p>
+                  {video.publishedAt ? (
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      {formatDistanceToNow(video.publishedAt, { addSuffix: true })}
+                    </p>
+                  ) : null}
+                </div>
+                {video.durationSeconds ? (
+                  <span className="shrink-0 rounded bg-black/70 px-1.5 py-0.5 text-xs text-white">
+                    {formatDuration(video.durationSeconds)}
+                  </span>
+                ) : null}
+              </CardContent>
+            </Card>
+          ))}
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+      )}
+    </main>
+  );
+}
+
+function formatDuration(totalSeconds: number) {
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  const paddedSeconds = String(seconds).padStart(2, "0");
+  if (hours > 0) return `${hours}:${String(minutes).padStart(2, "0")}:${paddedSeconds}`;
+  return `${minutes}:${paddedSeconds}`;
+}
+
+export function WatchError({ message }: { message: string }) {
+  return (
+    <div className="flex items-center gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive">
+      <AlertCircle className="size-4 shrink-0" />
+      {message}
     </div>
   );
 }
