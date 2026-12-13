@@ -1205,3 +1205,26 @@ export async function listFeedVideos(limit = 40) {
     .orderBy(desc(videos.publishedAt))
     .limit(limit);
 }
+
+export async function listChannelFeedVideos(channelId: string, limit = 40) {
+  return db
+    .select({
+      id: videos.id,
+      title: videos.title,
+      description: videos.description,
+      publishedAt: videos.publishedAt,
+      channelName: channels.name,
+      channelHandle: channels.handle,
+    })
+    .from(videos)
+    .innerJoin(channels, eq(videos.channelId, channels.id))
+    .where(
+      and(
+        eq(videos.channelId, channelId),
+        eq(videos.visibility, "public"),
+        eq(videos.status, "ready"),
+      ),
+    )
+    .orderBy(desc(videos.publishedAt))
+    .limit(limit);
+}

@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
-import { CalendarDays, ListVideo, Users } from "lucide-react";
+import { CalendarDays, ListVideo, Rss, Users } from "lucide-react";
 import { SubscribeButton } from "@/components/subscribe-button";
 import { VideoCard } from "@/components/video-card";
 import {
@@ -44,7 +44,12 @@ export async function generateMetadata({
   return {
     title: channel.name,
     description,
-    alternates: { canonical: url },
+    alternates: {
+      canonical: url,
+      types: {
+        "application/rss+xml": `${url}/feed.xml`,
+      },
+    },
     openGraph: {
       type: "profile",
       title: channel.name,
@@ -118,6 +123,14 @@ export default async function ChannelPage({
             signedIn={Boolean(session)}
           />
         ) : null}
+        <a
+          href={`/channel/${channel.handle}/feed.xml`}
+          className="inline-flex items-center gap-1.5 rounded-md border px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+          title="Subscribe via RSS"
+        >
+          <Rss className="size-4" />
+          RSS
+        </a>
       </section>
 
       <h2 className="mt-10 text-lg font-semibold tracking-tight">Videos</h2>

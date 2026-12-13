@@ -27,6 +27,7 @@ const SCRIPTS = [
   "verify:notifications",
   "verify:export",
   "verify:comments",
+  "verify:feeds",
 ];
 
 type Result = { name: string; ok: boolean; code: number; tail: string };
