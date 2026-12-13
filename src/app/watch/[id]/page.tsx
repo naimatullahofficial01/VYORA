@@ -11,7 +11,7 @@ import { ReactionButtons } from "@/components/reaction-buttons";
 import { SaveVideoButton } from "@/components/save-video-button";
 import { SaveToPlaylistButton } from "@/components/save-to-playlist-button";
 import { SubscribeButton } from "@/components/subscribe-button";
-import { VideoCard } from "@/components/video-card";
+import { VideoListItem } from "@/components/video-list-item";
 import { WatchPlayer } from "@/components/watch-player";
 import { ViewTracker } from "@/components/view-tracker";
 import { auth } from "@/lib/auth";
@@ -414,9 +414,9 @@ export default async function WatchPage({
               No related videos yet.
             </p>
           ) : (
-            <div className="mt-3 space-y-4">
+            <div className="mt-3 space-y-1">
               {related.map((row) => (
-                <VideoCard key={row.id} video={row} />
+                <VideoListItem key={row.id} video={row} />
               ))}
             </div>
           )}
