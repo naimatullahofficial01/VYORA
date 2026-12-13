@@ -139,7 +139,7 @@ export function ShortsFeed({ shorts }: { shorts: ShortItem[] }) {
   }, []);
 
   return (
-    <div className="relative h-[calc(100dvh-3.5rem)] w-full bg-black">
+    <div className="relative h-[calc(100dvh-3.5rem-4rem)] w-full bg-black lg:h-[calc(100dvh-3.5rem)]">
       <div
         ref={containerRef}
         className="h-full w-full snap-y snap-mandatory overflow-y-auto"

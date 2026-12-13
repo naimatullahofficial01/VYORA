@@ -7,6 +7,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { Providers } from "@/components/providers";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
+import { MobileNav } from "@/components/mobile-nav";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -43,11 +44,12 @@ export default function RootLayout({
       >
         <Providers>
           <TooltipProvider>
-            <div className="flex min-h-screen flex-col">
+            <div className="flex min-h-screen flex-col pb-16 lg:pb-0">
               <SiteHeader />
               <div className="flex-1">{children}</div>
               <SiteFooter />
             </div>
+            <MobileNav />
             <Toaster />
           </TooltipProvider>
         </Providers>

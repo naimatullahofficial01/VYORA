@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { headers } from "next/headers";
-import { History, Library, Menu, Rss, Search, Upload, Bookmark, BarChart3, ListVideo, TrendingUp, Clapperboard } from "lucide-react";
+import { History, Library, Menu, Rss, Upload, Bookmark, BarChart3, ListVideo, TrendingUp, Clapperboard } from "lucide-react";
 import { UserButton } from "@/components/auth/user/user-button";
 import { Button } from "@/components/ui/button";
 import {
@@ -42,22 +42,11 @@ export async function SiteHeader() {
 
         <div className="ml-auto flex items-center gap-2">
           <SearchInput />
-          <Button
-            asChild
-            variant="ghost"
-            size="icon"
-            className="sm:hidden"
-            aria-label="Search"
-          >
-            <Link href="/search">
-              <Search className="size-5" />
-            </Link>
-          </Button>
           <NotificationsBell signedIn={Boolean(session)} />
-          <Button asChild size="sm" className="gap-1.5">
+          <Button asChild size="sm" className="hidden gap-1.5 sm:inline-flex">
             <Link href="/upload">
               <Upload className="size-4" />
-              <span className="hidden sm:inline">Upload</span>
+              Upload
             </Link>
           </Button>
           <UserButton size="icon" align="end" />
