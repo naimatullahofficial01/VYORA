@@ -24,7 +24,12 @@ import {
 } from "@/components/ui/table";
 import { auth } from "@/lib/auth";
 import { getOrCreateChannel } from "@/lib/channels";
-import { getChannelTotals, getStudioStats, getViewsOverTime } from "@/lib/queries";
+import {
+  countModerationQueue,
+  getChannelTotals,
+  getStudioStats,
+  getViewsOverTime,
+} from "@/lib/queries";
 import { fillSeries, formatWatchTime } from "@/lib/views-series";
 
 export const metadata: Metadata = {
@@ -51,10 +56,11 @@ export default async function StudioPage({
     : 28;
 
   const channel = await getOrCreateChannel(session.user.id, session.user.name);
-  const [totals, stats, rawSeries] = await Promise.all([
+  const [totals, stats, rawSeries, moderationCount] = await Promise.all([
     getChannelTotals(channel.id, range),
     getStudioStats(channel.id),
     getViewsOverTime(channel.id, range),
+    countModerationQueue(channel.id),
   ]);
 
   const series = fillSeries(rawSeries, range);
@@ -81,6 +87,11 @@ export default async function StudioPage({
               </Button>
             ))}
           </div>
+          <Button asChild variant="outline" size="sm">
+            <Link href="/studio/moderation">
+              Moderation{moderationCount > 0 ? ` (${moderationCount})` : ""}
+            </Link>
+          </Button>
           <Button asChild variant="outline" size="sm">
             <Link href="/studio/series">Series</Link>
           </Button>

@@ -29,6 +29,7 @@ export default async function ChannelSettingsPage() {
             name: channel.name,
             handle: channel.handle,
             description: channel.description,
+            commentHold: channel.commentHold,
           }}
         />
       </div>

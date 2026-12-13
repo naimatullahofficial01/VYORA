@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 
 type Channel = {
@@ -13,6 +14,7 @@ type Channel = {
   name: string;
   handle: string;
   description: string;
+  commentHold: boolean;
 };
 
 export function ChannelSettingsForm({ channel }: { channel: Channel }) {
@@ -20,6 +22,7 @@ export function ChannelSettingsForm({ channel }: { channel: Channel }) {
   const [name, setName] = useState(channel.name);
   const [handle, setHandle] = useState(channel.handle);
   const [description, setDescription] = useState(channel.description);
+  const [commentHold, setCommentHold] = useState(channel.commentHold);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -32,7 +35,7 @@ export function ChannelSettingsForm({ channel }: { channel: Channel }) {
       const response = await fetch("/api/channels/me", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, handle, description }),
+        body: JSON.stringify({ name, handle, description, commentHold }),
       });
       const payload = (await response.json()) as { error?: string };
       if (!response.ok) {
@@ -85,6 +88,21 @@ export function ChannelSettingsForm({ channel }: { channel: Channel }) {
           onChange={(event) => setDescription(event.target.value)}
           rows={4}
           maxLength={1000}
+          disabled={pending}
+        />
+      </Field>
+
+      <Field orientation="horizontal">
+        <div className="flex-1">
+          <FieldLabel htmlFor="channel-comment-hold">Hold comments for review</FieldLabel>
+          <FieldDescription>
+            New comments stay hidden from viewers until you approve them.
+          </FieldDescription>
+        </div>
+        <Switch
+          id="channel-comment-hold"
+          checked={commentHold}
+          onCheckedChange={setCommentHold}
           disabled={pending}
         />
       </Field>

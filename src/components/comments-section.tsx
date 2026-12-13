@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { formatDistanceToNow } from "date-fns";
-import { Loader2, MessageSquare, Send, Trash2 } from "lucide-react";
+import { Flag, Loader2, MessageSquare, Send, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -20,6 +20,8 @@ export type CommentDto = {
   videoId: string;
   parentId: string | null;
   body: string;
+  status?: "published" | "held" | "removed";
+  reportedCount?: number;
   createdAt: string;
   updatedAt: string;
   author: {
@@ -77,6 +79,25 @@ export function CommentsSection({
       toast.error(error instanceof Error ? error.message : "Something went wrong.");
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function report(comment: CommentDto) {
+    try {
+      const response = await fetch(`/api/comments/${comment.id}/report`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ reason: "" }),
+      });
+      const payload = (await response.json().catch(() => ({}))) as {
+        error?: string;
+      };
+      if (!response.ok) {
+        throw new Error(payload.error ?? "Could not report the comment.");
+      }
+      toast.success("Reported. Thanks for flagging this.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Something went wrong.");
     }
   }
 
@@ -151,9 +172,11 @@ export function CommentsSection({
             <li key={comment.id}>
               <CommentItem
                 comment={comment}
+                signedIn={signedIn}
                 signedInUserId={signedInUserId}
                 onReply={setReplyTo}
                 onDelete={remove}
+                onReport={report}
               />
               {repliesOf(comment.id).length > 0 ? (
                 <ul className="mt-4 space-y-4 border-l pl-4">
@@ -161,9 +184,11 @@ export function CommentsSection({
                     <li key={reply.id}>
                       <CommentItem
                         comment={reply}
+                        signedIn={signedIn}
                         signedInUserId={signedInUserId}
                         onReply={setReplyTo}
                         onDelete={remove}
+                        onReport={report}
                       />
                     </li>
                   ))}
@@ -179,14 +204,18 @@ export function CommentsSection({
 
 function CommentItem({
   comment,
+  signedIn,
   signedInUserId,
   onReply,
   onDelete,
+  onReport,
 }: {
   comment: CommentDto;
+  signedIn: boolean;
   signedInUserId: string | null;
   onReply: (comment: CommentDto) => void;
   onDelete: (comment: CommentDto) => void;
+  onReport: (comment: CommentDto) => void;
 }) {
   return (
     <div className="flex gap-3">
@@ -202,6 +231,11 @@ function CommentItem({
           <span className="text-xs text-muted-foreground">
             {formatDistanceToNow(new Date(comment.createdAt), { addSuffix: true })}
           </span>
+          {comment.status === "held" ? (
+            <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
+              Awaiting review
+            </span>
+          ) : null}
         </div>
         <p className="mt-1 whitespace-pre-wrap text-sm">{comment.body}</p>
         <div className="mt-1 flex items-center gap-3">
@@ -220,6 +254,15 @@ function CommentItem({
             >
               <Trash2 className="size-3" />
               Delete
+            </button>
+          ) : signedIn ? (
+            <button
+              type="button"
+              className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+              onClick={() => onReport(comment)}
+            >
+              <Flag className="size-3" />
+              Report
             </button>
           ) : null}
         </div>

@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq, or } from "drizzle-orm";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -94,7 +94,17 @@ export default async function WatchPage({
   const [commentRows, likes, dislikes, viewerReaction, subscribed, views, saved] =
     await Promise.all([
       db.query.comments.findMany({
-        where: eq(comments.videoId, video.id),
+        where: isOwner
+          ? eq(comments.videoId, video.id)
+          : and(
+              eq(comments.videoId, video.id),
+              session
+                ? or(
+                    eq(comments.status, "published"),
+                    eq(comments.authorId, session.user.id),
+                  )
+                : eq(comments.status, "published"),
+            ),
         with: { author: true },
         orderBy: (table, { asc }) => [asc(table.createdAt)],
       }),
@@ -137,6 +147,8 @@ export default async function WatchPage({
     videoId: comment.videoId,
     parentId: comment.parentId,
     body: comment.body,
+    status: comment.status,
+    reportedCount: comment.reportedCount,
     createdAt: comment.createdAt.toISOString(),
     updatedAt: comment.updatedAt.toISOString(),
     author: {

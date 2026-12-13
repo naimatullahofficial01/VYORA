@@ -16,6 +16,7 @@ const updateSchema = z.object({
     .max(30)
     .regex(/^[a-z0-9-]+$/, "Use lowercase letters, numbers and hyphens only.")
     .optional(),
+  commentHold: z.boolean().optional(),
 });
 
 export async function GET(request: Request) {

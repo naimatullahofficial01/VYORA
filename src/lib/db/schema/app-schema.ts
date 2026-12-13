@@ -49,6 +49,12 @@ export const videoCaptionKind = pgEnum("caption_kind", ["manual", "auto"]);
 
 export const videoFormat = pgEnum("video_format", ["long", "short"]);
 
+export const commentStatus = pgEnum("comment_status", [
+  "published",
+  "held",
+  "removed",
+]);
+
 export const channels = pgTable(
   "channels",
   {
@@ -63,6 +69,7 @@ export const channels = pgTable(
     description: text("description").notNull().default(""),
     avatarUrl: text("avatar_url"),
     bannerUrl: text("banner_url"),
+    commentHold: boolean("comment_hold").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -142,12 +149,23 @@ export const videos = pgTable(
       .defaultNow(),
   },
   (table) => [
-    index("videos_channel_id_idx").on(table.channelId),
     index("videos_source_uid_idx").on(table.sourceUid),
     index("videos_category_idx").on(table.category),
     index("videos_published_at_idx").on(table.publishedAt),
     index("videos_tags_idx").using("gin", table.tags),
     index("videos_series_id_idx").on(table.seriesId),
+    index("videos_feed_idx").on(
+      table.visibility,
+      table.status,
+      table.format,
+      table.publishedAt,
+    ),
+    index("videos_channel_public_idx").on(
+      table.channelId,
+      table.visibility,
+      table.status,
+      table.publishedAt,
+    ),
   ],
 );
 
@@ -211,6 +229,8 @@ export const comments = pgTable(
       .references(() => authUser.id, { onDelete: "cascade" }),
     parentId: text("parent_id"),
     body: text("body").notNull(),
+    status: commentStatus("status").notNull().default("published"),
+    reportedCount: integer("reported_count").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -219,8 +239,36 @@ export const comments = pgTable(
       .defaultNow(),
   },
   (table) => [
-    index("comments_video_id_idx").on(table.videoId),
     index("comments_parent_id_idx").on(table.parentId),
+    index("comments_video_status_idx").on(table.videoId, table.status),
+    index("comments_status_idx").on(table.status),
+    index("comments_video_created_idx").on(table.videoId, table.createdAt),
+  ],
+);
+
+export const commentReports = pgTable(
+  "comment_reports",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    commentId: text("comment_id")
+      .notNull()
+      .references(() => comments.id, { onDelete: "cascade" }),
+    reporterId: text("reporter_id")
+      .notNull()
+      .references(() => authUser.id, { onDelete: "cascade" }),
+    reason: text("reason").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("comment_reports_comment_reporter_unique").on(
+      table.commentId,
+      table.reporterId,
+    ),
+    index("comment_reports_comment_id_idx").on(table.commentId),
   ],
 );
 
@@ -267,6 +315,8 @@ export const watchHistory = pgTable(
   (table) => [
     uniqueIndex("watch_history_user_video_unique").on(table.userId, table.videoId),
     index("watch_history_user_id_idx").on(table.userId),
+    index("watch_history_video_id_idx").on(table.videoId),
+    index("watch_history_watched_at_idx").on(table.watchedAt),
   ],
 );
 
@@ -289,7 +339,11 @@ export const notifications = pgTable(
       .notNull()
       .defaultNow(),
   },
-  (table) => [index("notifications_user_id_idx").on(table.userId)],
+  (table) => [
+    index("notifications_user_id_idx").on(table.userId),
+    index("notifications_user_created_idx").on(table.userId, table.createdAt),
+    index("notifications_user_read_idx").on(table.userId, table.readAt),
+  ],
 );
 
 export const videoViews = pgTable(
@@ -308,8 +362,9 @@ export const videoViews = pgTable(
       .defaultNow(),
   },
   (table) => [
-    index("video_views_video_id_idx").on(table.videoId),
     index("video_views_user_id_idx").on(table.userId),
+    index("video_views_video_viewed_idx").on(table.videoId, table.viewedAt),
+    index("video_views_viewed_at_idx").on(table.viewedAt),
     uniqueIndex("video_views_video_viewer_unique").on(table.videoId, table.viewerKey),
   ],
 );
@@ -467,6 +522,17 @@ export const subscriptionsRelations = relations(subscriptions, ({ one }) => ({
   }),
 }));
 
+export const commentReportsRelations = relations(commentReports, ({ one }) => ({
+  comment: one(comments, {
+    fields: [commentReports.commentId],
+    references: [comments.id],
+  }),
+  reporter: one(authUser, {
+    fields: [commentReports.reporterId],
+    references: [authUser.id],
+  }),
+}));
+
 export const commentsRelations = relations(comments, ({ one, many }) => ({
   video: one(videos, {
     fields: [comments.videoId],
@@ -482,6 +548,7 @@ export const commentsRelations = relations(comments, ({ one, many }) => ({
     relationName: "commentReplies",
   }),
   replies: many(comments, { relationName: "commentReplies" }),
+  reports: many(commentReports),
 }));
 
 export const videoReactionsRelations = relations(videoReactions, ({ one }) => ({

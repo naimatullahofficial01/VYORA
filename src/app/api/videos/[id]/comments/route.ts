@@ -1,4 +1,4 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, or } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
@@ -32,7 +32,17 @@ export async function GET(
   }
 
   const rows = await db.query.comments.findMany({
-    where: eq(comments.videoId, id),
+    where: isOwner
+      ? eq(comments.videoId, id)
+      : and(
+          eq(comments.videoId, id),
+          session
+            ? or(
+                eq(comments.status, "published"),
+                eq(comments.authorId, session.user.id),
+              )
+            : eq(comments.status, "published"),
+        ),
     orderBy: [asc(comments.createdAt)],
     with: { author: true },
   });
@@ -43,6 +53,8 @@ export async function GET(
       videoId: comment.videoId,
       parentId: comment.parentId,
       body: comment.body,
+      status: comment.status,
+      reportedCount: comment.reportedCount,
       createdAt: comment.createdAt,
       updatedAt: comment.updatedAt,
       author: {
@@ -113,6 +125,10 @@ export async function POST(
       authorId: session.user.id,
       parentId: parsed.data.parentId ?? null,
       body: parsed.data.body,
+      status:
+        video.channel.commentHold && video.channel.userId !== session.user.id
+          ? "held"
+          : "published",
     })
     .returning();
 
@@ -134,6 +150,7 @@ export async function POST(
   return NextResponse.json({
     comment: {
       id: created.id,
+      status: created.status,
       videoId: created.videoId,
       parentId: created.parentId,
       body: created.body,

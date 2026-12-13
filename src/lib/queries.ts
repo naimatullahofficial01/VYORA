@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, getTableName, gte, ilike, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
+import { user as authUser } from "@/lib/db/schema/auth-schema";
 import { normalizeTag } from "@/lib/categories";
 import {
   channels,
@@ -555,6 +556,7 @@ export async function getStudioStats(channelId: string) {
       comments: sql<number>`(
         select count(*)::int from ${comments}
         where ${comments.videoId} = ${videosIdRef}
+          and ${comments.status} = 'published'
       )`,
       watchSeconds: sql<number>`coalesce((
         select sum(${watchHistory.positionSeconds})::int from ${watchHistory}
@@ -610,6 +612,7 @@ export async function getVideoAnalytics(videoId: string, channelId: string) {
       comments: sql<number>`(
         select count(*)::int from ${comments}
         where ${comments.videoId} = ${videosIdRef}
+          and ${comments.status} = 'published'
       )`,
       watchSeconds: sql<number>`coalesce((
         select sum(${watchHistory.positionSeconds})::int from ${watchHistory}
@@ -710,6 +713,7 @@ export async function getChannelTotals(channelId: string, days?: number) {
         where ${comments.videoId} in (
           select ${videos.id} from ${videos} where ${videos.channelId} = ${channelId}
         )
+          and ${comments.status} = 'published'
       )`,
       watchSeconds: sql<number>`coalesce((
         select sum(${watchHistory.positionSeconds})::int from ${watchHistory}
@@ -729,6 +733,53 @@ export async function getChannelTotals(channelId: string, days?: number) {
     comments: totals?.comments ?? 0,
     watchSeconds: totals?.watchSeconds ?? 0,
   };
+}
+
+// ---------- moderation ----------
+
+export async function listModerationComments(channelId: string, limit = 100) {
+  const rows = await db
+    .select({
+      id: comments.id,
+      body: comments.body,
+      status: comments.status,
+      reportedCount: comments.reportedCount,
+      createdAt: comments.createdAt,
+      parentId: comments.parentId,
+      videoId: comments.videoId,
+      videoTitle: videos.title,
+      authorId: comments.authorId,
+      authorName: authUser.name,
+      authorImage: authUser.image,
+    })
+    .from(comments)
+    .innerJoin(videos, eq(comments.videoId, videos.id))
+    .innerJoin(authUser, eq(comments.authorId, authUser.id))
+    .where(
+      and(
+        eq(videos.channelId, channelId),
+        or(eq(comments.status, "held"), gte(comments.reportedCount, 1)),
+      ),
+    )
+    .orderBy(desc(comments.reportedCount), desc(comments.createdAt))
+    .limit(limit);
+
+  return rows;
+}
+
+export async function countModerationQueue(channelId: string) {
+  const [row] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(comments)
+    .innerJoin(videos, eq(comments.videoId, videos.id))
+    .where(
+      and(
+        eq(videos.channelId, channelId),
+        or(eq(comments.status, "held"), gte(comments.reportedCount, 1)),
+      ),
+    );
+
+  return row?.count ?? 0;
 }
 
 // ---------- series ----------

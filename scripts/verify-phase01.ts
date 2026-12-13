@@ -262,19 +262,40 @@ const emptyPost = await commentsPost(
 check("POST empty comment is rejected", emptyPost.status === 400, emptyPost.status);
 
 const commentId = postedBody.comment?.id ?? "";
-const crossUserDelete = await commentDelete(
+const ownerDelete = await commentDelete(
   request(`/api/comments/${commentId}`, { method: "DELETE", cookie: ownerCookie }),
   { params: Promise.resolve({ id: commentId }) },
 );
 check(
-  "another user cannot delete a comment",
+  "the video owner can delete a viewer comment",
+  ownerDelete.status === 200,
+  ownerDelete.status,
+);
+
+const ownerComment = await commentsPost(
+  request(`/api/videos/${video.id}/comments`, {
+    method: "POST",
+    cookie: ownerCookie,
+    body: { body: "Owner note" },
+  }),
+  { params: Promise.resolve({ id: video.id }) },
+);
+const ownerCommentBody = (await ownerComment.json()) as { comment?: { id: string } };
+const ownerCommentId = ownerCommentBody.comment?.id ?? "";
+
+const crossUserDelete = await commentDelete(
+  request(`/api/comments/${ownerCommentId}`, { method: "DELETE", cookie: viewerCookie }),
+  { params: Promise.resolve({ id: ownerCommentId }) },
+);
+check(
+  "an unrelated viewer cannot delete someone else's comment",
   crossUserDelete.status === 404,
   crossUserDelete.status,
 );
 
 const ownDelete = await commentDelete(
-  request(`/api/comments/${commentId}`, { method: "DELETE", cookie: viewerCookie }),
-  { params: Promise.resolve({ id: commentId }) },
+  request(`/api/comments/${ownerCommentId}`, { method: "DELETE", cookie: ownerCookie }),
+  { params: Promise.resolve({ id: ownerCommentId }) },
 );
 check("author can delete their comment", ownDelete.status === 200, ownDelete.status);
 
