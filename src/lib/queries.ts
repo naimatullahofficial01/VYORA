@@ -1,12 +1,20 @@
-import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
+import { and, desc, eq, getTableName, gte, ilike, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   channels,
+  comments,
+  savedVideos,
   subscriptions,
   videos,
   videoReactions,
+  videoViews,
   watchHistory,
 } from "@/lib/db/schema/app-schema";
+
+// Drizzle renders a plain column reference inside a `sql` template without its
+// table name, so a correlated subquery would compare the inner table's column
+// with itself. Qualifying the outer reference keeps the subquery correct.
+const videosIdRef = sql.raw(`"${getTableName(videos)}"."id"`);
 
 export const publicVideoSelect = {
   id: videos.id,
@@ -17,6 +25,11 @@ export const publicVideoSelect = {
   channelId: videos.channelId,
   channelName: channels.name,
   channelHandle: channels.handle,
+  viewCount: sql<number>`(
+    select count(*)::int
+    from ${videoViews}
+    where ${videoViews.videoId} = ${videosIdRef}
+  )`,
 } as const;
 
 export async function listPublicVideos(limit = 24) {
@@ -139,6 +152,14 @@ export async function countSubscribers(channelId: string) {
   return row?.count ?? 0;
 }
 
+export async function countViews(videoId: string) {
+  const [row] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(videoViews)
+    .where(eq(videoViews.videoId, videoId));
+  return row?.count ?? 0;
+}
+
 export async function countReactions(videoId: string, kind: "like" | "dislike") {
   const [row] = await db
     .select({ count: sql<number>`count(*)::int` })
@@ -162,4 +183,143 @@ export async function isSubscribed(subscriberId: string, channelId: string) {
     ),
   });
   return Boolean(row);
+}
+
+// ---------- watch later ----------
+
+export async function isSaved(userId: string, videoId: string) {
+  const row = await db.query.savedVideos.findFirst({
+    where: and(eq(savedVideos.userId, userId), eq(savedVideos.videoId, videoId)),
+  });
+  return Boolean(row);
+}
+
+export async function listSavedVideos(userId: string) {
+  return db
+    .select({
+      ...publicVideoSelect,
+      savedAt: savedVideos.createdAt,
+    })
+    .from(savedVideos)
+    .innerJoin(videos, eq(savedVideos.videoId, videos.id))
+    .innerJoin(channels, eq(videos.channelId, channels.id))
+    .where(eq(savedVideos.userId, userId))
+    .orderBy(desc(savedVideos.createdAt));
+}
+
+// ---------- studio analytics ----------
+
+export type StudioVideoStats = {
+  id: string;
+  title: string;
+  thumbnailUrl: string | null;
+  visibility: string;
+  status: string;
+  publishedAt: Date | null;
+  views: number;
+  likes: number;
+  dislikes: number;
+  comments: number;
+  watchSeconds: number;
+};
+
+export async function getStudioStats(channelId: string) {
+  const rows = await db
+    .select({
+      id: videos.id,
+      title: videos.title,
+      thumbnailUrl: videos.thumbnailUrl,
+      visibility: videos.visibility,
+      status: videos.status,
+      publishedAt: videos.publishedAt,
+      views: sql<number>`(
+        select count(*)::int from ${videoViews}
+        where ${videoViews.videoId} = ${videosIdRef}
+      )`,
+      likes: sql<number>`(
+        select count(*)::int from ${videoReactions}
+        where ${videoReactions.videoId} = ${videosIdRef}
+          and ${videoReactions.kind} = 'like'
+      )`,
+      dislikes: sql<number>`(
+        select count(*)::int from ${videoReactions}
+        where ${videoReactions.videoId} = ${videosIdRef}
+          and ${videoReactions.kind} = 'dislike'
+      )`,
+      comments: sql<number>`(
+        select count(*)::int from ${comments}
+        where ${comments.videoId} = ${videosIdRef}
+      )`,
+      watchSeconds: sql<number>`coalesce((
+        select sum(${watchHistory.positionSeconds})::int from ${watchHistory}
+        where ${watchHistory.videoId} = ${videosIdRef}
+      ), 0)`,
+    })
+    .from(videos)
+    .where(eq(videos.channelId, channelId))
+    .orderBy(desc(videos.createdAt));
+
+  return rows;
+}
+
+export async function getViewsOverTime(channelId: string, days = 30) {
+  const since = new Date();
+  since.setDate(since.getDate() - days);
+
+  return db
+    .select({
+      day: sql<string>`date_trunc('day', ${videoViews.viewedAt} at time zone 'utc')::date::text`,
+      views: sql<number>`count(*)::int`,
+    })
+    .from(videoViews)
+    .innerJoin(videos, eq(videoViews.videoId, videos.id))
+    .where(and(eq(videos.channelId, channelId), gte(videoViews.viewedAt, since)))
+    .groupBy(
+      sql`date_trunc('day', ${videoViews.viewedAt} at time zone 'utc')::date`,
+    )
+    .orderBy(
+      sql`date_trunc('day', ${videoViews.viewedAt} at time zone 'utc')::date`,
+    );
+}
+
+export async function getChannelTotals(channelId: string) {
+  const [totals] = await db
+    .select({
+      videos: sql<number>`(
+        select count(*)::int from ${videos} where ${videos.channelId} = ${channelId}
+      )`,
+      views: sql<number>`(
+        select count(*)::int from ${videoViews}
+        where ${videoViews.videoId} in (
+          select ${videos.id} from ${videos} where ${videos.channelId} = ${channelId}
+        )
+      )`,
+      subscribers: sql<number>`(
+        select count(*)::int from ${subscriptions}
+        where ${subscriptions.channelId} = ${channelId}
+      )`,
+      comments: sql<number>`(
+        select count(*)::int from ${comments}
+        where ${comments.videoId} in (
+          select ${videos.id} from ${videos} where ${videos.channelId} = ${channelId}
+        )
+      )`,
+      watchSeconds: sql<number>`coalesce((
+        select sum(${watchHistory.positionSeconds})::int from ${watchHistory}
+        where ${watchHistory.videoId} in (
+          select ${videos.id} from ${videos} where ${videos.channelId} = ${channelId}
+        )
+      ), 0)`,
+    })
+    .from(videos)
+    .where(eq(videos.channelId, channelId))
+    .limit(1);
+
+  return {
+    videos: totals?.videos ?? 0,
+    views: totals?.views ?? 0,
+    subscribers: totals?.subscribers ?? 0,
+    comments: totals?.comments ?? 0,
+    watchSeconds: totals?.watchSeconds ?? 0,
+  };
 }

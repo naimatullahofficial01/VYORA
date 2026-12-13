@@ -1,0 +1,209 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { headers } from "next/headers";
+import { BarChart3, Eye, MessageSquare, ThumbsUp, Users } from "lucide-react";
+import { StudioViewsChart, type ViewsPoint } from "@/components/studio-views-chart";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { auth } from "@/lib/auth";
+import { getOrCreateChannel } from "@/lib/channels";
+import { getChannelTotals, getStudioStats, getViewsOverTime } from "@/lib/queries";
+
+export const metadata: Metadata = {
+  title: "Studio",
+};
+
+export default async function StudioPage() {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) {
+    redirect("/auth/sign-in?redirectTo=/studio");
+  }
+
+  const channel = await getOrCreateChannel(session.user.id, session.user.name);
+  const [totals, stats, rawSeries] = await Promise.all([
+    getChannelTotals(channel.id),
+    getStudioStats(channel.id),
+    getViewsOverTime(channel.id, 30),
+  ]);
+
+  const series = fillSeries(rawSeries, 30);
+
+  return (
+    <main className="mx-auto w-full max-w-6xl px-4 py-8">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Studio</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Analytics for @{channel.handle} · last 30 days
+          </p>
+        </div>
+        <Button asChild variant="outline" size="sm">
+          <Link href="/library">Manage videos</Link>
+        </Button>
+      </div>
+
+      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard
+          icon={<Eye className="size-4" />}
+          label="Total views"
+          value={totals.views}
+        />
+        <StatCard
+          icon={<BarChart3 className="size-4" />}
+          label="Videos"
+          value={totals.videos}
+        />
+        <StatCard
+          icon={<Users className="size-4" />}
+          label="Subscribers"
+          value={totals.subscribers}
+        />
+        <StatCard
+          icon={<MessageSquare className="size-4" />}
+          label="Comments"
+          value={totals.comments}
+        />
+      </div>
+
+      <Card className="mt-6">
+        <CardHeader>
+          <CardTitle className="text-base">Views over time</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {totals.views === 0 ? (
+            <p className="py-10 text-center text-sm text-muted-foreground">
+              No views recorded yet. Share a video to start collecting analytics.
+            </p>
+          ) : (
+            <StudioViewsChart data={series} />
+          )}
+        </CardContent>
+      </Card>
+
+      <Card className="mt-6">
+        <CardHeader>
+          <CardTitle className="text-base">Video performance</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {stats.length === 0 ? (
+            <Empty className="border border-dashed">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <BarChart3 className="size-6" />
+                </EmptyMedia>
+                <EmptyTitle>No videos yet</EmptyTitle>
+                <EmptyDescription>
+                  Upload your first video to see how it performs.
+                </EmptyDescription>
+              </EmptyHeader>
+              <EmptyContent>
+                <Button asChild size="sm">
+                  <Link href="/upload">Upload video</Link>
+                </Button>
+              </EmptyContent>
+            </Empty>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Video</TableHead>
+                  <TableHead className="text-right">Views</TableHead>
+                  <TableHead className="text-right">Likes</TableHead>
+                  <TableHead className="text-right">Comments</TableHead>
+                  <TableHead className="text-right">Status</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {stats.map((row) => (
+                  <TableRow key={row.id}>
+                    <TableCell className="max-w-[280px]">
+                      <Link
+                        href={`/watch/${row.id}`}
+                        className="line-clamp-1 font-medium hover:underline"
+                      >
+                        {row.title}
+                      </Link>
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {row.views}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      <span className="inline-flex items-center gap-1">
+                        <ThumbsUp className="size-3 text-muted-foreground" />
+                        {row.likes}
+                      </span>
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {row.comments}
+                    </TableCell>
+                    <TableCell className="text-right capitalize">
+                      {row.status}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+    </main>
+  );
+}
+
+function StatCard({
+  icon,
+  label,
+  value,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  value: number;
+}) {
+  return (
+    <Card>
+      <CardContent className="flex items-center gap-3 p-5">
+        <span className="flex size-9 items-center justify-center rounded-md bg-muted text-muted-foreground">
+          {icon}
+        </span>
+        <div>
+          <p className="text-xs text-muted-foreground">{label}</p>
+          <p className="text-xl font-semibold tabular-nums">{value}</p>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function fillSeries(
+  rows: { day: string; views: number }[],
+  days: number,
+): ViewsPoint[] {
+  const counts = new Map(rows.map((row) => [row.day, row.views]));
+  const out: ViewsPoint[] = [];
+
+  for (let offset = days - 1; offset >= 0; offset -= 1) {
+    const date = new Date();
+    date.setDate(date.getDate() - offset);
+    const key = date.toISOString().slice(0, 10);
+    out.push({ day: key, views: counts.get(key) ?? 0 });
+  }
+
+  return out;
+}

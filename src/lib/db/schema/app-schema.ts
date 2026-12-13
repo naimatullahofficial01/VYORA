@@ -1,4 +1,4 @@
-import { relations } from "drizzle-orm";
+import { relations, sql } from "drizzle-orm";
 import {
   bigint,
   boolean,
@@ -248,6 +248,50 @@ export const notifications = pgTable(
   (table) => [index("notifications_user_id_idx").on(table.userId)],
 );
 
+export const videoViews = pgTable(
+  "video_views",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    videoId: text("video_id")
+      .notNull()
+      .references(() => videos.id, { onDelete: "cascade" }),
+    userId: text("user_id").references(() => authUser.id, { onDelete: "cascade" }),
+    viewerKey: text("viewer_key").notNull(),
+    viewedAt: timestamp("viewed_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("video_views_video_id_idx").on(table.videoId),
+    index("video_views_user_id_idx").on(table.userId),
+    uniqueIndex("video_views_video_viewer_unique").on(table.videoId, table.viewerKey),
+  ],
+);
+
+export const savedVideos = pgTable(
+  "saved_videos",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    userId: text("user_id")
+      .notNull()
+      .references(() => authUser.id, { onDelete: "cascade" }),
+    videoId: text("video_id")
+      .notNull()
+      .references(() => videos.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("saved_videos_user_video_unique").on(table.userId, table.videoId),
+    index("saved_videos_user_id_idx").on(table.userId),
+  ],
+);
+
 export const channelsRelations = relations(channels, ({ one, many }) => ({
   owner: one(authUser, {
     fields: [channels.userId],
@@ -265,6 +309,8 @@ export const videosRelations = relations(videos, ({ one, many }) => ({
   assets: many(videoAssets),
   comments: many(comments),
   reactions: many(videoReactions),
+  views: many(videoViews),
+  savedBy: many(savedVideos),
 }));
 
 export const videoAssetsRelations = relations(videoAssets, ({ one }) => ({
@@ -331,6 +377,28 @@ export const notificationsRelations = relations(notifications, ({ one }) => ({
   }),
 }));
 
+export const videoViewsRelations = relations(videoViews, ({ one }) => ({
+  video: one(videos, {
+    fields: [videoViews.videoId],
+    references: [videos.id],
+  }),
+  user: one(authUser, {
+    fields: [videoViews.userId],
+    references: [authUser.id],
+  }),
+}));
+
+export const savedVideosRelations = relations(savedVideos, ({ one }) => ({
+  user: one(authUser, {
+    fields: [savedVideos.userId],
+    references: [authUser.id],
+  }),
+  video: one(videos, {
+    fields: [savedVideos.videoId],
+    references: [videos.id],
+  }),
+}));
+
 export type Channel = typeof channels.$inferSelect;
 export type NewChannel = typeof channels.$inferInsert;
 export type Video = typeof videos.$inferSelect;
@@ -342,3 +410,5 @@ export type Comment = typeof comments.$inferSelect;
 export type VideoReaction = typeof videoReactions.$inferSelect;
 export type WatchHistoryEntry = typeof watchHistory.$inferSelect;
 export type Notification = typeof notifications.$inferSelect;
+export type VideoView = typeof videoViews.$inferSelect;
+export type SavedVideo = typeof savedVideos.$inferSelect;

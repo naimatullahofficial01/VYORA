@@ -11,8 +11,14 @@ export type VideoCardData = {
   publishedAt: Date | null;
   channelName: string;
   channelHandle: string;
-  views?: number;
+  viewCount?: number;
 };
+
+function formatViews(count: number) {
+  if (count >= 1_000_000) return `${(count / 1_000_000).toFixed(1)}M`;
+  if (count >= 1_000) return `${(count / 1_000).toFixed(1)}K`;
+  return String(count);
+}
 
 export function VideoCard({ video }: { video: VideoCardData }) {
   return (
@@ -57,6 +63,12 @@ export function VideoCard({ video }: { video: VideoCardData }) {
               ? formatDistanceToNow(video.publishedAt, { addSuffix: true })
               : "Draft"}
           </p>
+          {typeof video.viewCount === "number" ? (
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              {formatViews(video.viewCount)}{" "}
+              {video.viewCount === 1 ? "view" : "views"}
+            </p>
+          ) : null}
         </div>
       </CardContent>
     </Card>

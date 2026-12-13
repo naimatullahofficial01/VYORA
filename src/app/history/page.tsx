@@ -66,6 +66,7 @@ export default async function HistoryPage() {
                 publishedAt: entry.publishedAt,
                 channelName: entry.channelName,
                 channelHandle: entry.channelHandle,
+                viewCount: entry.viewCount,
               }}
             />
           ))}

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { headers } from "next/headers";
-import { History, Library, Menu, Rss, Search, Upload } from "lucide-react";
+import { History, Library, Menu, Rss, Search, Upload, Bookmark, BarChart3 } from "lucide-react";
 import { UserButton } from "@/components/auth/user/user-button";
 import { Button } from "@/components/ui/button";
 import {
@@ -44,6 +44,14 @@ export async function SiteHeader() {
           <Button asChild variant="ghost" size="sm">
             <Link href="/history">History</Link>
           </Button>
+          <Button asChild variant="ghost" size="sm">
+            <Link href="/saved">Saved</Link>
+          </Button>
+          {session ? (
+            <Button asChild variant="ghost" size="sm">
+              <Link href="/studio">Studio</Link>
+            </Button>
+          ) : null}
         </nav>
 
         <div className="ml-auto flex items-center gap-2">
@@ -99,6 +107,20 @@ export async function SiteHeader() {
                   History
                 </Link>
               </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link href="/saved" className="gap-2">
+                  <Bookmark className="size-4" />
+                  Saved
+                </Link>
+              </DropdownMenuItem>
+              {session ? (
+                <DropdownMenuItem asChild>
+                  <Link href="/studio" className="gap-2">
+                    <BarChart3 className="size-4" />
+                    Studio
+                  </Link>
+                </DropdownMenuItem>
+              ) : null}
             </DropdownMenuContent>
           </DropdownMenu>
         </div>

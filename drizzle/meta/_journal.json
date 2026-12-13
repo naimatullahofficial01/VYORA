@@ -15,6 +15,20 @@
       "when": 1797179716583,
       "tag": "0001_absent_nemesis",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797182096519,
+      "tag": "0002_eager_dragon_man",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797182263855,
+      "tag": "0003_many_ogun",
+      "breakpoints": true
     }
   ]
 }

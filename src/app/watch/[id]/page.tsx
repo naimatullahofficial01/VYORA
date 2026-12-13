@@ -3,15 +3,19 @@ import { notFound } from "next/navigation";
 import { headers } from "next/headers";
 import { CommentsSection, type CommentDto } from "@/components/comments-section";
 import { ReactionButtons } from "@/components/reaction-buttons";
+import { SaveVideoButton } from "@/components/save-video-button";
 import { SubscribeButton } from "@/components/subscribe-button";
 import { VideoCard } from "@/components/video-card";
 import { VideoPlayer } from "@/components/video-player";
+import { ViewTracker } from "@/components/view-tracker";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { comments, videos } from "@/lib/db/schema/app-schema";
 import {
   countReactions,
+  countViews,
   getViewerReaction,
+  isSaved,
   isSubscribed,
   listChannelVideos,
 } from "@/lib/queries";
@@ -33,7 +37,7 @@ export default async function WatchPage({
   const isOwner = session?.user.id === video.channel.userId;
   if (video.visibility !== "public" && !isOwner) notFound();
 
-  const [commentRows, likes, dislikes, viewerReaction, subscribed] =
+  const [commentRows, likes, dislikes, viewerReaction, subscribed, views, saved] =
     await Promise.all([
       db.query.comments.findMany({
         where: eq(comments.videoId, video.id),
@@ -44,6 +48,8 @@ export default async function WatchPage({
       countReactions(video.id, "dislike"),
       session ? getViewerReaction(video.id, session.user.id) : Promise.resolve(null),
       session ? isSubscribed(session.user.id, video.channelId) : Promise.resolve(false),
+      countViews(video.id),
+      session ? isSaved(session.user.id, video.id) : Promise.resolve(false),
     ]);
 
   const historyEntry = session
@@ -91,9 +97,18 @@ export default async function WatchPage({
             </div>
           )}
 
+          {video.visibility === "public" ? (
+            <ViewTracker videoId={video.id} />
+          ) : null}
+
           <h1 className="mt-5 text-xl font-semibold tracking-tight">
             {video.title}
           </h1>
+
+          <p className="mt-1 text-sm text-muted-foreground">
+            {views.toLocaleString("en-US")}{" "}
+            {views === 1 ? "view" : "views"}
+          </p>
 
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
@@ -120,13 +135,20 @@ export default async function WatchPage({
               ) : null}
             </div>
 
-            <ReactionButtons
-              videoId={video.id}
-              initialReaction={viewerReaction}
-              initialLikes={likes}
-              initialDislikes={dislikes}
-              signedIn={Boolean(session)}
-            />
+            <div className="flex items-center gap-2">
+              <ReactionButtons
+                videoId={video.id}
+                initialReaction={viewerReaction}
+                initialLikes={likes}
+                initialDislikes={dislikes}
+                signedIn={Boolean(session)}
+              />
+              <SaveVideoButton
+                videoId={video.id}
+                initialSaved={saved}
+                signedIn={Boolean(session)}
+              />
+            </div>
           </div>
 
           {video.description ? (
