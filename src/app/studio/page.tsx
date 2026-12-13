@@ -55,9 +55,14 @@ export default async function StudioPage() {
             Analytics for @{channel.handle} · last 30 days
           </p>
         </div>
-        <Button asChild variant="outline" size="sm">
-          <Link href="/library">Manage videos</Link>
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline" size="sm">
+            <Link href="/studio/series">Series</Link>
+          </Button>
+          <Button asChild variant="outline" size="sm">
+            <Link href="/library">Manage videos</Link>
+          </Button>
+        </div>
       </div>
 
       <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

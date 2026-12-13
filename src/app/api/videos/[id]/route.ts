@@ -4,7 +4,7 @@ import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { normalizeTags } from "@/lib/categories";
 import { db } from "@/lib/db";
-import { notifications, subscriptions, videos } from "@/lib/db/schema/app-schema";
+import { notifications, series, subscriptions, videos } from "@/lib/db/schema/app-schema";
 import { getVideoProvider } from "@/lib/video";
 
 const updateSchema = z.object({
@@ -13,6 +13,9 @@ const updateSchema = z.object({
   visibility: z.enum(["private", "unlisted", "public"]).optional(),
   category: z.string().trim().max(40).optional(),
   tags: z.array(z.string()).max(30).optional(),
+  seriesId: z.string().trim().min(1).nullable().optional(),
+  seasonNumber: z.number().int().min(0).max(99).nullable().optional(),
+  episodeNumber: z.number().int().min(0).max(999).nullable().optional(),
 });
 
 export async function GET(
@@ -62,6 +65,16 @@ export async function PATCH(
       { error: parsed.error.issues[0]?.message ?? "Invalid video details." },
       { status: 400 },
     );
+  }
+
+  if (parsed.data.seriesId) {
+    const owned = await db.query.series.findFirst({
+      where: eq(series.id, parsed.data.seriesId),
+      with: { channel: true },
+    });
+    if (!owned || owned.channel.userId !== session.user.id) {
+      return NextResponse.json({ error: "Series not found." }, { status: 404 });
+    }
   }
 
   const becamePublic =

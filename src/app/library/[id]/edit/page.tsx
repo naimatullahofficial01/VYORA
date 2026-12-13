@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { videos } from "@/lib/db/schema/app-schema";
+import { listChannelSeries } from "@/lib/queries";
 
 export const metadata: Metadata = {
   title: "Edit video",
@@ -31,6 +32,8 @@ export default async function EditVideoPage({
   });
   if (!video || video.channel.userId !== session.user.id) notFound();
 
+  const seriesRows = await listChannelSeries(video.channelId);
+
   return (
     <main className="mx-auto w-full max-w-2xl px-4 py-8">
       <Button asChild variant="ghost" size="sm" className="mb-4 -ml-2 gap-1">
@@ -52,7 +55,11 @@ export default async function EditVideoPage({
             visibility: video.visibility,
             category: video.category,
             tags: video.tags,
+            seriesId: video.seriesId,
+            seasonNumber: video.seasonNumber,
+            episodeNumber: video.episodeNumber,
           }}
+          seriesOptions={seriesRows.map((row) => ({ id: row.id, title: row.title }))}
         />
       </div>
     </main>

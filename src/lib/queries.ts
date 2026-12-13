@@ -7,6 +7,7 @@ import {
   playlistVideos,
   playlists,
   savedVideos,
+  series,
   subscriptions,
   videos,
   videoCaptions,
@@ -20,6 +21,7 @@ import {
 // with itself. Qualifying the outer reference keeps the subquery correct.
 const videosIdRef = sql.raw(`"${getTableName(videos)}"."id"`);
 const playlistsIdRef = sql.raw(`"${getTableName(playlists)}"."id"`);
+const seriesIdRef = sql.raw(`"${getTableName(series)}"."id"`);
 
 // Drizzle expands a JS array inside a `sql` template into a parenthesised tuple
 // of parameters, which Postgres rejects on the right side of `= any(...)`.
@@ -676,6 +678,94 @@ export async function getChannelTotals(channelId: string) {
     comments: totals?.comments ?? 0,
     watchSeconds: totals?.watchSeconds ?? 0,
   };
+}
+
+// ---------- series ----------
+
+export async function getSeriesById(seriesId: string) {
+  const [row] = await db
+    .select({
+      id: series.id,
+      title: series.title,
+      description: series.description,
+      channelId: series.channelId,
+      channelName: channels.name,
+      channelHandle: channels.handle,
+      createdAt: series.createdAt,
+    })
+    .from(series)
+    .innerJoin(channels, eq(series.channelId, channels.id))
+    .where(eq(series.id, seriesId))
+    .limit(1);
+
+  return row ?? null;
+}
+
+export async function listSeriesEpisodes(seriesId: string) {
+  return db
+    .select({
+      ...publicVideoSelect,
+      seasonNumber: videos.seasonNumber,
+      episodeNumber: videos.episodeNumber,
+      description: videos.description,
+    })
+    .from(videos)
+    .innerJoin(channels, eq(videos.channelId, channels.id))
+    .where(
+      and(
+        eq(videos.seriesId, seriesId),
+        eq(videos.visibility, "public"),
+        eq(videos.status, "ready"),
+      ),
+    )
+    .orderBy(
+      asc(videos.seasonNumber),
+      asc(videos.episodeNumber),
+      asc(videos.publishedAt),
+    );
+}
+
+export async function listChannelSeries(channelId: string) {
+  return db
+    .select({
+      id: series.id,
+      title: series.title,
+      description: series.description,
+      episodeCount: sql<number>`(
+        select count(*)::int from ${videos}
+        where ${videos.seriesId} = ${seriesIdRef}
+          and ${videos.visibility} = 'public'
+          and ${videos.status} = 'ready'
+      )`,
+      updatedAt: series.updatedAt,
+    })
+    .from(series)
+    .where(eq(series.channelId, channelId))
+    .orderBy(desc(series.updatedAt));
+}
+
+export async function getSeriesContext(videoId: string) {
+  const video = await db.query.videos.findFirst({
+    where: eq(videos.id, videoId),
+    columns: {
+      id: true,
+      seriesId: true,
+      seasonNumber: true,
+      episodeNumber: true,
+      channelId: true,
+    },
+  });
+  if (!video?.seriesId) return null;
+
+  const seriesRow = await getSeriesById(video.seriesId);
+  if (!seriesRow) return null;
+
+  const episodes = await listSeriesEpisodes(video.seriesId);
+  const index = episodes.findIndex((episode) => episode.id === video.id);
+  const next = index >= 0 ? episodes[index + 1] ?? null : null;
+  const previous = index > 0 ? episodes[index - 1] : null;
+
+  return { series: seriesRow, episodes, index, next, previous };
 }
 
 // ---------- discovery ----------

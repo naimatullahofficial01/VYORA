@@ -21,6 +21,7 @@ import {
   getViewerReaction,
   isSaved,
   isSubscribed,
+  getSeriesContext,
   listRelatedVideos,
   listVideoCaptions,
 } from "@/lib/queries";
@@ -121,6 +122,8 @@ export default async function WatchPage({
       12,
     )
   );
+
+  const seriesContext = await getSeriesContext(video.id);
 
   const captionRows = await listVideoCaptions(video.id);
   const captions = captionRows.map((caption) => ({
@@ -227,6 +230,49 @@ export default async function WatchPage({
             <p className="mt-5 whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">
               {video.description}
             </p>
+          ) : null}
+
+          {seriesContext ? (
+            <div className="mt-5 rounded-lg border p-4">
+              <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                Series
+              </p>
+              <Link
+                href={`/series/${seriesContext.series.id}`}
+                className="mt-1 block text-sm font-semibold hover:underline"
+              >
+                {seriesContext.series.title}
+              </Link>
+              {seriesContext.index >= 0 ? (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Episode {seriesContext.index + 1} of {seriesContext.episodes.length}
+                  {video.seasonNumber != null
+                    ? ` · Season ${video.seasonNumber}`
+                    : ""}
+                  {video.episodeNumber != null
+                    ? ` · Episode ${video.episodeNumber}`
+                    : ""}
+                </p>
+              ) : null}
+              <div className="mt-3 flex flex-wrap gap-2">
+                {seriesContext.previous ? (
+                  <Link
+                    href={`/watch/${seriesContext.previous.id}`}
+                    className="rounded-md border px-3 py-1.5 text-xs font-medium transition-colors hover:bg-accent"
+                  >
+                    ← {seriesContext.previous.title}
+                  </Link>
+                ) : null}
+                {seriesContext.next ? (
+                  <Link
+                    href={`/watch/${seriesContext.next.id}`}
+                    className="rounded-md border px-3 py-1.5 text-xs font-medium transition-colors hover:bg-accent"
+                  >
+                    {seriesContext.next.title} →
+                  </Link>
+                ) : null}
+              </div>
+            </div>
           ) : null}
 
           <div className="mt-4 flex flex-wrap items-center gap-2">

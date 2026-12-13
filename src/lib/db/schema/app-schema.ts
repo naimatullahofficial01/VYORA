@@ -76,6 +76,31 @@ export const channels = pgTable(
   ],
 );
 
+
+export const series = pgTable(
+  "series",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    channelId: text("channel_id")
+      .notNull()
+      .references(() => channels.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    description: text("description").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("series_channel_id_idx").on(table.channelId),
+    uniqueIndex("series_channel_title_unique").on(table.channelId, table.title),
+  ],
+);
+
 export const videos = pgTable(
   "videos",
   {
@@ -93,6 +118,11 @@ export const videos = pgTable(
       .notNull()
       .default(sql`'{}'::text[]`),
     format: videoFormat("format").notNull().default("long"),
+    seriesId: text("series_id").references(() => series.id, {
+      onDelete: "set null",
+    }),
+    seasonNumber: integer("season_number"),
+    episodeNumber: integer("episode_number"),
     visibility: videoVisibility("visibility").notNull().default("private"),
     status: videoStatus("status").notNull().default("uploading"),
     provider: videoProvider("provider").notNull().default("cloudflare_stream"),
@@ -117,6 +147,7 @@ export const videos = pgTable(
     index("videos_category_idx").on(table.category),
     index("videos_published_at_idx").on(table.publishedAt),
     index("videos_tags_idx").using("gin", table.tags),
+    index("videos_series_id_idx").on(table.seriesId),
   ],
 );
 
@@ -389,12 +420,17 @@ export const channelsRelations = relations(channels, ({ one, many }) => ({
   videos: many(videos),
   subscribers: many(subscriptions),
   playlists: many(playlists),
+  series: many(series),
 }));
 
 export const videosRelations = relations(videos, ({ one, many }) => ({
   channel: one(channels, {
     fields: [videos.channelId],
     references: [channels.id],
+  }),
+  series: one(series, {
+    fields: [videos.seriesId],
+    references: [series.id],
   }),
   assets: many(videoAssets),
   comments: many(comments),
@@ -403,6 +439,14 @@ export const videosRelations = relations(videos, ({ one, many }) => ({
   savedBy: many(savedVideos),
   captions: many(videoCaptions),
   playlists: many(playlistVideos),
+}));
+
+export const seriesRelations = relations(series, ({ one, many }) => ({
+  channel: one(channels, {
+    fields: [series.channelId],
+    references: [channels.id],
+  }),
+  episodes: many(videos),
 }));
 
 export const videoAssetsRelations = relations(videoAssets, ({ one }) => ({
