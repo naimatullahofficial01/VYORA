@@ -11,6 +11,7 @@ import {
   extractWaveform,
   transcodeToHls,
 } from "@/lib/video/transcode";
+import { generateThumbnailVariants } from "@/lib/video/thumbnails";
 
 export const maxDuration = 300;
 
@@ -69,8 +70,10 @@ export async function POST(
 
   try {
     const result = await transcodeToHls(sourcePath, dir);
-    await extractThumbnail(sourcePath, path.join(dir, "thumbnail.jpg"));
+    const thumbnailPath = path.join(dir, "thumbnail.jpg");
+    await extractThumbnail(sourcePath, thumbnailPath);
     await extractWaveform(sourcePath, path.join(dir, "waveform.jpg"));
+    await generateThumbnailVariants(thumbnailPath, dir).catch(() => []);
 
     await db.delete(videoAssets).where(eq(videoAssets.videoId, video.id));
     await db.insert(videoAssets).values([

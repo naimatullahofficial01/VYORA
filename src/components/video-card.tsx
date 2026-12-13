@@ -20,7 +20,21 @@ function formatViews(count: number) {
   return String(count);
 }
 
+const THUMBNAIL_WIDTHS = [
+  ["sm", 320],
+  ["md", 640],
+  ["lg", 1280],
+] as const;
+
+function thumbnailSrcSet(url: string | null) {
+  if (!url || !url.startsWith("/api/videos/") || !url.endsWith("/thumbnail")) {
+    return null;
+  }
+  return THUMBNAIL_WIDTHS.map(([size, width]) => `${url}?size=${size} ${width}w`).join(", ");
+}
+
 export function VideoCard({ video }: { video: VideoCardData }) {
+  const srcSet = thumbnailSrcSet(video.thumbnailUrl);
   return (
     <Card className="group overflow-hidden pt-0">
       <Link href={`/watch/${video.id}`} className="block">
@@ -29,7 +43,17 @@ export function VideoCard({ video }: { video: VideoCardData }) {
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={video.thumbnailUrl}
+              srcSet={srcSet ?? undefined}
+              sizes={
+                srcSet
+                  ? "(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 320px"
+                  : undefined
+              }
               alt={video.title}
+              width={640}
+              height={360}
+              loading="lazy"
+              decoding="async"
               className="size-full object-cover"
             />
           ) : (

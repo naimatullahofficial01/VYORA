@@ -13,7 +13,7 @@ function resolveBinary(candidates: string[], fallback: string) {
   return fallback;
 }
 
-const FFMPEG = resolveBinary(
+export const FFMPEG = resolveBinary(
   [
     path.join(process.cwd(), "node_modules/ffmpeg-static/ffmpeg"),
     path.join(process.cwd(), "node_modules/@ffmpeg-installer/ffmpeg/ffmpeg"),
@@ -21,7 +21,7 @@ const FFMPEG = resolveBinary(
   "ffmpeg",
 );
 
-const FFPROBE = resolveBinary(
+export const FFPROBE = resolveBinary(
   [
     path.join(
       process.cwd(),
