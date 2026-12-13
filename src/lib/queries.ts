@@ -146,6 +146,8 @@ export async function listTrendingVideos(days = 7, limit = 24) {
   const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
   const trendViews = sql<number>`count(${videoViews.id})::int`;
 
+  // Inner join keeps only videos that actually have views inside the window;
+  // a left join would surface zero-view videos at the bottom of the list.
   return db
     .select({
       ...publicVideoSelect,
@@ -153,7 +155,7 @@ export async function listTrendingVideos(days = 7, limit = 24) {
     })
     .from(videos)
     .innerJoin(channels, eq(videos.channelId, channels.id))
-    .leftJoin(
+    .innerJoin(
       videoViews,
       and(eq(videoViews.videoId, videos.id), gte(videoViews.viewedAt, since)),
     )

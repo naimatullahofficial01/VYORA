@@ -37,6 +37,7 @@
     "verify:library": "bun run scripts/verify-library.ts",
     "verify:playlist-context": "bun run scripts/verify-playlist-context.ts",
     "verify:history": "bun run scripts/verify-history.ts",
+    "verify:trending": "bun run scripts/verify-trending.ts",
     "verify:all": "bun run scripts/verify-all.ts",
     "backfill:thumbnails": "bun run scripts/backfill-thumbnails.ts"
   },

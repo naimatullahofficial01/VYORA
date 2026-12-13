@@ -33,6 +33,7 @@ const SCRIPTS = [
   "verify:library",
   "verify:playlist-context",
   "verify:history",
+  "verify:trending",
 ];
 
 type Result = { name: string; ok: boolean; code: number; tail: string };

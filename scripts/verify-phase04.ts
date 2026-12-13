@@ -12,7 +12,7 @@ import { eq, inArray } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { user as users } from "@/lib/db/schema/auth-schema";
-import { channels, videos } from "@/lib/db/schema/app-schema";
+import { channels, videos, videoViews } from "@/lib/db/schema/app-schema";
 import {
   countPublicVideos,
   listCategories,
@@ -138,6 +138,13 @@ const seeded = await db
 const techVideo = seeded[0];
 const musicVideo = seeded[1];
 const draftVideo = seeded[2];
+
+// Seed recent views so the videos qualify as trending (trending is view-based).
+await db.insert(videoViews).values([
+  { videoId: techVideo.id, viewerKey: "phase04-tech-1" },
+  { videoId: techVideo.id, viewerKey: "phase04-tech-2" },
+  { videoId: musicVideo.id, viewerKey: "phase04-music-1" },
+]);
 
 // ---------- category filtering ----------
 const techPage = await listPublicVideos(24, 0, { category: "technology" });
