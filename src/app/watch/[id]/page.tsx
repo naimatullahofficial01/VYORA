@@ -1,9 +1,12 @@
 import { eq } from "drizzle-orm";
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { headers } from "next/headers";
 import { CommentsSection, type CommentDto } from "@/components/comments-section";
+import { EmbedButton } from "@/components/embed-button";
 import { ReactionButtons } from "@/components/reaction-buttons";
 import { SaveVideoButton } from "@/components/save-video-button";
+import { SaveToPlaylistButton } from "@/components/save-to-playlist-button";
 import { SubscribeButton } from "@/components/subscribe-button";
 import { VideoCard } from "@/components/video-card";
 import { VideoPlayer } from "@/components/video-player";
@@ -18,7 +21,55 @@ import {
   isSaved,
   isSubscribed,
   listChannelVideos,
+  listVideoCaptions,
 } from "@/lib/queries";
+import { getSiteUrl } from "@/lib/site-url";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const video = await db.query.videos.findFirst({
+    where: eq(videos.id, id),
+    with: { channel: true },
+  });
+  if (!video || video.visibility !== "public") {
+    return { title: "Video" };
+  }
+
+  const base = await getSiteUrl();
+  const url = `${base}/watch/${video.id}`;
+  const description =
+    video.description?.slice(0, 200) ||
+    `${video.title} by ${video.channel.name} on VYORA.`;
+
+  return {
+    title: video.title,
+    description,
+    alternates: { canonical: url },
+    openGraph: {
+      type: "video.other",
+      title: video.title,
+      description,
+      url,
+      siteName: "VYORA",
+      images: video.thumbnailUrl
+        ? [{ url: video.thumbnailUrl, alt: video.title }]
+        : undefined,
+      videos: video.playbackUrl
+        ? [{ url: video.playbackUrl, type: "application/x-mpegURL" }]
+        : undefined,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: video.title,
+      description,
+      images: video.thumbnailUrl ? [video.thumbnailUrl] : undefined,
+    },
+  };
+}
 
 export default async function WatchPage({
   params,
@@ -63,6 +114,13 @@ export default async function WatchPage({
     (row) => row.id !== video.id,
   );
 
+  const captionRows = await listVideoCaptions(video.id);
+  const captions = captionRows.map((caption) => ({
+    src: caption.url,
+    language: caption.language,
+    label: caption.label,
+  }));
+
   const initialComments: CommentDto[] = commentRows.map((comment) => ({
     id: comment.id,
     videoId: comment.videoId,
@@ -88,6 +146,7 @@ export default async function WatchPage({
               videoId={video.id}
               trackProgress={Boolean(session)}
               initialPositionSeconds={historyEntry?.positionSeconds ?? 0}
+              captions={captions}
             />
           ) : (
             <div className="flex aspect-video w-full items-center justify-center rounded-lg bg-muted text-sm text-muted-foreground">
@@ -148,6 +207,11 @@ export default async function WatchPage({
                 initialSaved={saved}
                 signedIn={Boolean(session)}
               />
+              <SaveToPlaylistButton
+                videoId={video.id}
+                signedIn={Boolean(session)}
+              />
+              <EmbedButton videoId={video.id} title={video.title} />
             </div>
           </div>
 

@@ -23,6 +23,11 @@ export const metadata: Metadata = {
     template: "%s · VYORA",
   },
   description: "Stream, share and discover videos on VYORA.",
+  alternates: {
+    types: {
+      "application/rss+xml": "/feed.xml",
+    },
+  },
 };
 
 export default function RootLayout({

@@ -1,7 +1,8 @@
 import { eq } from "drizzle-orm";
+import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
-import { CalendarDays, Users } from "lucide-react";
+import { CalendarDays, ListVideo, Users } from "lucide-react";
 import { SubscribeButton } from "@/components/subscribe-button";
 import { VideoCard } from "@/components/video-card";
 import {
@@ -14,7 +15,8 @@ import {
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { channels } from "@/lib/db/schema/app-schema";
-import { countSubscribers, isSubscribed, listChannelVideos } from "@/lib/queries";
+import { countSubscribers, isSubscribed, listChannelVideos, listPublicChannelPlaylists } from "@/lib/queries";
+import { getSiteUrl } from "@/lib/site-url";
 
 export async function generateMetadata({
   params,
@@ -25,7 +27,34 @@ export async function generateMetadata({
   const channel = await db.query.channels.findFirst({
     where: eq(channels.handle, handle),
   });
-  return { title: channel ? channel.name : "Channel" };
+  if (!channel) return { title: "Channel" };
+
+  const base = await getSiteUrl();
+  const url = `${base}/channel/${channel.handle}`;
+  const description =
+    channel.description ||
+    `Watch videos from ${channel.name} on VYORA.`;
+
+  return {
+    title: channel.name,
+    description,
+    alternates: { canonical: url },
+    openGraph: {
+      type: "profile",
+      title: channel.name,
+      description,
+      url,
+      siteName: "VYORA",
+      images: channel.avatarUrl
+        ? [{ url: channel.avatarUrl, alt: channel.name }]
+        : undefined,
+    },
+    twitter: {
+      card: "summary",
+      title: channel.name,
+      description,
+    },
+  };
 }
 
 export default async function ChannelPage({
@@ -42,10 +71,11 @@ export default async function ChannelPage({
 
   const session = await auth.api.getSession({ headers: await headers() });
   const isOwner = session?.user.id === channel.userId;
-  const [rows, subscriberCount, subscribed] = await Promise.all([
+  const [rows, subscriberCount, subscribed, playlists] = await Promise.all([
     listChannelVideos(channel.id, 60),
     countSubscribers(channel.id),
     session ? isSubscribed(session.user.id, channel.id) : Promise.resolve(false),
+    listPublicChannelPlaylists(channel.id),
   ]);
 
   return (
@@ -105,6 +135,30 @@ export default async function ChannelPage({
           ))}
         </div>
       )}
+
+      {playlists.length > 0 ? (
+        <>
+          <h2 className="mt-12 text-lg font-semibold tracking-tight">Playlists</h2>
+          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {playlists.map((playlist) => (
+              <Link
+                key={playlist.id}
+                href={`/playlists/${playlist.id}`}
+                className="rounded-lg border p-4 transition-colors hover:bg-accent"
+              >
+                <div className="flex items-center gap-2 text-sm font-medium">
+                  <ListVideo className="size-4 text-muted-foreground" />
+                  {playlist.title}
+                </div>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {playlist.videoCount}{" "}
+                  {playlist.videoCount === 1 ? "video" : "videos"}
+                </p>
+              </Link>
+            ))}
+          </div>
+        </>
+      ) : null}
     </main>
   );
 }

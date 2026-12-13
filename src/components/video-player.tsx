@@ -11,6 +11,7 @@ export function VideoPlayer({
   videoId,
   initialPositionSeconds = 0,
   onDuration,
+  captions = [],
 }: {
   src: string;
   poster?: string | null;
@@ -18,6 +19,7 @@ export function VideoPlayer({
   videoId?: string;
   initialPositionSeconds?: number;
   onDuration?: (seconds: number) => void;
+  captions?: { src: string; language: string; label: string }[];
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [error, setError] = useState<string | null>(null);
@@ -111,7 +113,18 @@ export function VideoPlayer({
           }
         }}
         onCanPlay={() => setReady(true)}
-      />
+      >
+        {captions.map((caption, index) => (
+          <track
+            key={caption.language}
+            kind="subtitles"
+            src={caption.src}
+            srcLang={caption.language}
+            label={caption.label}
+            default={index === 0}
+          />
+        ))}
+      </video>
       {!ready ? (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
           <Spinner className="text-white" />

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { headers } from "next/headers";
-import { History, Library, Menu, Rss, Search, Upload, Bookmark, BarChart3 } from "lucide-react";
+import { History, Library, Menu, Rss, Search, Upload, Bookmark, BarChart3, ListVideo } from "lucide-react";
 import { UserButton } from "@/components/auth/user/user-button";
 import { Button } from "@/components/ui/button";
 import {
@@ -47,6 +47,11 @@ export async function SiteHeader() {
           <Button asChild variant="ghost" size="sm">
             <Link href="/saved">Saved</Link>
           </Button>
+          {session ? (
+            <Button asChild variant="ghost" size="sm">
+              <Link href="/playlists">Playlists</Link>
+            </Button>
+          ) : null}
           {session ? (
             <Button asChild variant="ghost" size="sm">
               <Link href="/studio">Studio</Link>
@@ -113,6 +118,14 @@ export async function SiteHeader() {
                   Saved
                 </Link>
               </DropdownMenuItem>
+              {session ? (
+                <DropdownMenuItem asChild>
+                  <Link href="/playlists" className="gap-2">
+                    <ListVideo className="size-4" />
+                    Playlists
+                  </Link>
+                </DropdownMenuItem>
+              ) : null}
               {session ? (
                 <DropdownMenuItem asChild>
                   <Link href="/studio" className="gap-2">

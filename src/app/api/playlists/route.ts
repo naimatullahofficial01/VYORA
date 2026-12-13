@@ -22,7 +22,8 @@ export async function GET(request: Request) {
   }
 
   const channel = await getOrCreateChannel(session.user.id, session.user.name);
-  const rows = await listChannelPlaylists(channel.id);
+  const videoId = new URL(request.url).searchParams.get("videoId") ?? undefined;
+  const rows = await listChannelPlaylists(channel.id, videoId);
 
   return NextResponse.json({ playlists: rows });
 }

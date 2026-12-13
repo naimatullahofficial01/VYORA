@@ -112,7 +112,7 @@ export async function PATCH(
 
   if (reorderVideoId && direction) {
     const items = await listPlaylistVideos(id);
-    const index = items.findIndex((item) => item.videoId === reorderVideoId);
+    const index = items.findIndex((item) => item.id === reorderVideoId);
     if (index === -1) {
       return NextResponse.json(
         { error: "Video is not in this playlist." },
@@ -130,15 +130,15 @@ export async function PATCH(
     await db
       .update(playlistVideos)
       .set({ position: -1 })
-      .where(eq(playlistVideos.id, current.id));
+      .where(eq(playlistVideos.id, current.playlistVideoId));
     await db
       .update(playlistVideos)
       .set({ position: current.position })
-      .where(eq(playlistVideos.id, neighbor.id));
+      .where(eq(playlistVideos.id, neighbor.playlistVideoId));
     await db
       .update(playlistVideos)
       .set({ position: neighbor.position })
-      .where(eq(playlistVideos.id, current.id));
+      .where(eq(playlistVideos.id, current.playlistVideoId));
   }
 
   await db

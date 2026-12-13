@@ -213,7 +213,7 @@ export async function listSavedVideos(userId: string) {
 
 // ---------- playlists ----------
 
-export async function listChannelPlaylists(channelId: string) {
+export async function listChannelPlaylists(channelId: string, videoId?: string) {
   const rows = await db
     .select({
       id: playlists.id,
@@ -226,6 +226,13 @@ export async function listChannelPlaylists(channelId: string) {
         select count(*)::int from ${playlistVideos}
         where ${playlistVideos.playlistId} = ${playlistsIdRef}
       )`,
+      containsVideo: videoId
+        ? sql<boolean>`exists (
+            select 1 from ${playlistVideos}
+            where ${playlistVideos.playlistId} = ${playlistsIdRef}
+              and ${playlistVideos.videoId} = ${videoId}
+          )`
+        : sql<boolean>`false`,
     })
     .from(playlists)
     .where(eq(playlists.channelId, channelId))
@@ -234,8 +241,29 @@ export async function listChannelPlaylists(channelId: string) {
   return rows;
 }
 
-export async function getPlaylist(playlistId: string) {
-  const row = await db.query.playlists.findFirst({
+export async function listPublicChannelPlaylists(channelId: string) {
+  const rows = await db
+    .select({
+      id: playlists.id,
+      title: playlists.title,
+      description: playlists.description,
+      visibility: playlists.visibility,
+      updatedAt: playlists.updatedAt,
+      videoCount: sql<number>`(
+        select count(*)::int from ${playlistVideos}
+        where ${playlistVideos.playlistId} = ${playlistsIdRef}
+      )`,
+    })
+    .from(playlists)
+    .where(
+      and(eq(playlists.channelId, channelId), eq(playlists.visibility, "public")),
+    )
+    .orderBy(desc(playlists.updatedAt));
+
+  return rows;
+}
+
+export async function getPlaylist(playlistId: string) {  const row = await db.query.playlists.findFirst({
     where: eq(playlists.id, playlistId),
     with: { channel: true },
   });
@@ -246,6 +274,7 @@ export async function listPlaylistVideos(playlistId: string) {
   return db
     .select({
       ...publicVideoSelect,
+      playlistVideoId: playlistVideos.id,
       position: playlistVideos.position,
       addedAt: playlistVideos.addedAt,
     })
@@ -415,4 +444,54 @@ export async function getChannelTotals(channelId: string) {
     comments: totals?.comments ?? 0,
     watchSeconds: totals?.watchSeconds ?? 0,
   };
+}
+
+// ---------- discovery ----------
+
+export async function listAllPublicVideos(limit = 1000) {
+  return db
+    .select({
+      id: videos.id,
+      publishedAt: videos.publishedAt,
+      channelHandle: channels.handle,
+    })
+    .from(videos)
+    .innerJoin(channels, eq(videos.channelId, channels.id))
+    .where(and(eq(videos.visibility, "public"), eq(videos.status, "ready")))
+    .orderBy(desc(videos.publishedAt))
+    .limit(limit);
+}
+
+export async function listAllPublicChannels(limit = 1000) {
+  return db
+    .select({ handle: channels.handle, updatedAt: channels.updatedAt })
+    .from(channels)
+    .orderBy(desc(channels.updatedAt))
+    .limit(limit);
+}
+
+export async function listAllPublicPlaylists(limit = 1000) {
+  return db
+    .select({ id: playlists.id, updatedAt: playlists.updatedAt })
+    .from(playlists)
+    .where(eq(playlists.visibility, "public"))
+    .orderBy(desc(playlists.updatedAt))
+    .limit(limit);
+}
+
+export async function listFeedVideos(limit = 40) {
+  return db
+    .select({
+      id: videos.id,
+      title: videos.title,
+      description: videos.description,
+      publishedAt: videos.publishedAt,
+      channelName: channels.name,
+      channelHandle: channels.handle,
+    })
+    .from(videos)
+    .innerJoin(channels, eq(videos.channelId, channels.id))
+    .where(and(eq(videos.visibility, "public"), eq(videos.status, "ready")))
+    .orderBy(desc(videos.publishedAt))
+    .limit(limit);
 }

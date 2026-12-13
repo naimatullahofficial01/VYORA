@@ -12,6 +12,7 @@
     "db:studio": "drizzle-kit studio",
     "verify": "bun run scripts/verify-phase01.ts",
     "verify:phase02": "bun run scripts/verify-phase02.ts",
+    "verify:phase03": "bun run scripts/verify-phase03.ts",
     "verify:pipeline": "bun run scripts/verify-pipeline.ts"
   },
   "dependencies": {

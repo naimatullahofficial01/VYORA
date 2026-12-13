@@ -1,0 +1,100 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { headers } from "next/headers";
+import { ListVideo, PlaySquare } from "lucide-react";
+import { PlaylistCreateDialog } from "@/components/playlist-create-dialog";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
+import { auth } from "@/lib/auth";
+import { getOrCreateChannel } from "@/lib/channels";
+import { listChannelPlaylists } from "@/lib/queries";
+
+export const metadata: Metadata = {
+  title: "Playlists",
+};
+
+export default async function PlaylistsPage() {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) {
+    redirect("/auth/sign-in?redirectTo=/playlists");
+  }
+
+  const channel = await getOrCreateChannel(session.user.id, session.user.name);
+  const playlists = await listChannelPlaylists(channel.id);
+
+  return (
+    <main className="mx-auto w-full max-w-6xl px-4 py-8">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Playlists</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Collections from @{channel.handle}.
+          </p>
+        </div>
+        <PlaylistCreateDialog />
+      </div>
+
+      {playlists.length === 0 ? (
+        <Empty className="mt-8 border border-dashed">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <PlaySquare className="size-6" />
+            </EmptyMedia>
+            <EmptyTitle>No playlists yet</EmptyTitle>
+            <EmptyDescription>
+              Create a playlist to group videos and watch them in order.
+            </EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            <PlaylistCreateDialog />
+          </EmptyContent>
+        </Empty>
+      ) : (
+        <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {playlists.map((playlist) => (
+            <Card key={playlist.id} className="overflow-hidden pt-0">
+              <Link href={`/playlists/${playlist.id}`} className="block">
+                <div className="flex aspect-video w-full items-center justify-center bg-muted text-muted-foreground">
+                  <ListVideo className="size-10" />
+                </div>
+              </Link>
+              <CardContent className="p-4">
+                <Link
+                  href={`/playlists/${playlist.id}`}
+                  className="line-clamp-2 text-sm font-medium hover:underline"
+                >
+                  {playlist.title}
+                </Link>
+                <div className="mt-2 flex items-center gap-2">
+                  <Badge variant="secondary" className="capitalize">
+                    {playlist.visibility}
+                  </Badge>
+                  <span className="text-xs text-muted-foreground">
+                    {playlist.videoCount}{" "}
+                    {playlist.videoCount === 1 ? "video" : "videos"}
+                  </span>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      <div className="mt-8">
+        <Button asChild variant="ghost" size="sm">
+          <Link href={`/channel/${channel.handle}`}>View public channel</Link>
+        </Button>
+      </div>
+    </main>
+  );
+}
