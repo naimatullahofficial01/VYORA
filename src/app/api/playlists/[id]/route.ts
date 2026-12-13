@@ -18,6 +18,7 @@ const updateSchema = z.object({
   addVideoId: z.string().trim().min(1).optional(),
   removeVideoId: z.string().trim().min(1).optional(),
   reorderVideoId: z.string().trim().min(1).optional(),
+  direction: z.enum(["up", "down"]).optional(),
 });
 
 export async function GET(
@@ -66,7 +67,7 @@ export async function PATCH(
     );
   }
 
-  const { addVideoId, removeVideoId, reorderVideoId, ...fields } = parsed.data;
+  const { addVideoId, removeVideoId, reorderVideoId, direction, ...fields } = parsed.data;
 
   if (Object.keys(fields).length > 0) {
     await db
@@ -109,20 +110,35 @@ export async function PATCH(
       );
   }
 
-  if (reorderVideoId) {
+  if (reorderVideoId && direction) {
     const items = await listPlaylistVideos(id);
-    const current = items.find((item) => item.id === reorderVideoId);
-    if (current) {
-      await db
-        .update(playlistVideos)
-        .set({ position: current.position })
-        .where(
-          and(
-            eq(playlistVideos.playlistId, id),
-            eq(playlistVideos.videoId, reorderVideoId),
-          ),
-        );
+    const index = items.findIndex((item) => item.videoId === reorderVideoId);
+    if (index === -1) {
+      return NextResponse.json(
+        { error: "Video is not in this playlist." },
+        { status: 404 },
+      );
     }
+
+    const targetIndex = direction === "up" ? index - 1 : index + 1;
+    const current = items[index];
+    const neighbor = items[targetIndex];
+    if (!neighbor) {
+      return NextResponse.json({ playlist, items }, { status: 200 });
+    }
+
+    await db
+      .update(playlistVideos)
+      .set({ position: -1 })
+      .where(eq(playlistVideos.id, current.id));
+    await db
+      .update(playlistVideos)
+      .set({ position: current.position })
+      .where(eq(playlistVideos.id, neighbor.id));
+    await db
+      .update(playlistVideos)
+      .set({ position: neighbor.position })
+      .where(eq(playlistVideos.id, current.id));
   }
 
   await db
