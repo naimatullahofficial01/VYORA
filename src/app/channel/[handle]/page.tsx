@@ -1,0 +1,110 @@
+import { eq } from "drizzle-orm";
+import { headers } from "next/headers";
+import { notFound } from "next/navigation";
+import { CalendarDays, Users } from "lucide-react";
+import { SubscribeButton } from "@/components/subscribe-button";
+import { VideoCard } from "@/components/video-card";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
+import { auth } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { channels } from "@/lib/db/schema/app-schema";
+import { countSubscribers, isSubscribed, listChannelVideos } from "@/lib/queries";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ handle: string }>;
+}) {
+  const { handle } = await params;
+  const channel = await db.query.channels.findFirst({
+    where: eq(channels.handle, handle),
+  });
+  return { title: channel ? channel.name : "Channel" };
+}
+
+export default async function ChannelPage({
+  params,
+}: {
+  params: Promise<{ handle: string }>;
+}) {
+  const { handle } = await params;
+
+  const channel = await db.query.channels.findFirst({
+    where: eq(channels.handle, handle),
+  });
+  if (!channel) notFound();
+
+  const session = await auth.api.getSession({ headers: await headers() });
+  const isOwner = session?.user.id === channel.userId;
+  const [rows, subscriberCount, subscribed] = await Promise.all([
+    listChannelVideos(channel.id, 60),
+    countSubscribers(channel.id),
+    session ? isSubscribed(session.user.id, channel.id) : Promise.resolve(false),
+  ]);
+
+  return (
+    <main className="mx-auto w-full max-w-6xl px-4 py-8">
+      <section className="flex flex-wrap items-start gap-5">
+        <div className="flex size-20 items-center justify-center rounded-full bg-muted text-2xl font-semibold">
+          {channel.name.slice(0, 1).toUpperCase()}
+        </div>
+        <div className="min-w-0 flex-1">
+          <h1 className="text-2xl font-semibold tracking-tight">{channel.name}</h1>
+          <p className="text-sm text-muted-foreground">@{channel.handle}</p>
+          <div className="mt-2 flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-1">
+              <Users className="size-3.5" />
+              {subscriberCount} subscriber{subscriberCount === 1 ? "" : "s"}
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <CalendarDays className="size-3.5" />
+              Joined {channel.createdAt.toLocaleDateString()}
+            </span>
+          </div>
+          {channel.description ? (
+            <p className="mt-3 max-w-2xl whitespace-pre-wrap text-sm text-muted-foreground">
+              {channel.description}
+            </p>
+          ) : null}
+        </div>
+        {!isOwner ? (
+          <SubscribeButton
+            channelId={channel.id}
+            initialSubscribed={subscribed}
+            signedIn={Boolean(session)}
+          />
+        ) : null}
+      </section>
+
+      <h2 className="mt-10 text-lg font-semibold tracking-tight">Videos</h2>
+
+      {rows.length === 0 ? (
+        <Empty className="mt-6 border border-dashed">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <Users className="size-6" />
+            </EmptyMedia>
+            <EmptyTitle>No public videos</EmptyTitle>
+            <EmptyDescription>
+              {isOwner
+                ? "Publish a video to see it listed here."
+                : "This channel has not published any videos yet."}
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      ) : (
+        <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          {rows.map((video) => (
+            <VideoCard key={video.id} video={video} />
+          ))}
+        </div>
+      )}
+    </main>
+  );
+}

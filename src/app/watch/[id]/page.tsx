@@ -1,10 +1,20 @@
 import { eq } from "drizzle-orm";
 import { notFound } from "next/navigation";
+import { headers } from "next/headers";
+import { CommentsSection, type CommentDto } from "@/components/comments-section";
+import { ReactionButtons } from "@/components/reaction-buttons";
+import { SubscribeButton } from "@/components/subscribe-button";
+import { VideoCard } from "@/components/video-card";
 import { VideoPlayer } from "@/components/video-player";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { videos } from "@/lib/db/schema/app-schema";
-import { headers } from "next/headers";
+import { comments, videos } from "@/lib/db/schema/app-schema";
+import {
+  countReactions,
+  getViewerReaction,
+  isSubscribed,
+  listChannelVideos,
+} from "@/lib/queries";
 
 export default async function WatchPage({
   params,
@@ -23,35 +33,133 @@ export default async function WatchPage({
   const isOwner = session?.user.id === video.channel.userId;
   if (video.visibility !== "public" && !isOwner) notFound();
 
+  const [commentRows, likes, dislikes, viewerReaction, subscribed] =
+    await Promise.all([
+      db.query.comments.findMany({
+        where: eq(comments.videoId, video.id),
+        with: { author: true },
+        orderBy: (table, { asc }) => [asc(table.createdAt)],
+      }),
+      countReactions(video.id, "like"),
+      countReactions(video.id, "dislike"),
+      session ? getViewerReaction(video.id, session.user.id) : Promise.resolve(null),
+      session ? isSubscribed(session.user.id, video.channelId) : Promise.resolve(false),
+    ]);
+
+  const historyEntry = session
+    ? await db.query.watchHistory.findFirst({
+        where: (table, { and, eq }) =>
+          and(eq(table.userId, session.user.id), eq(table.videoId, video.id)),
+      })
+    : undefined;
+
+  const related = (await listChannelVideos(video.channelId, 13)).filter(
+    (row) => row.id !== video.id,
+  );
+
+  const initialComments: CommentDto[] = commentRows.map((comment) => ({
+    id: comment.id,
+    videoId: comment.videoId,
+    parentId: comment.parentId,
+    body: comment.body,
+    createdAt: comment.createdAt.toISOString(),
+    updatedAt: comment.updatedAt.toISOString(),
+    author: {
+      id: comment.author.id,
+      name: comment.author.name,
+      image: comment.author.image,
+    },
+  }));
+
   return (
-    <main className="mx-auto w-full max-w-4xl px-4 py-8">
-      {video.status === "ready" && video.playbackUrl ? (
-        <VideoPlayer src={video.playbackUrl} poster={video.thumbnailUrl} />
-      ) : (
-        <div className="flex aspect-video w-full items-center justify-center rounded-lg bg-muted text-sm text-muted-foreground">
-          {video.status === "failed"
-            ? "This video could not be processed."
-            : "This video is still processing."}
-        </div>
-      )}
+    <main className="mx-auto w-full max-w-6xl px-4 py-8">
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="min-w-0">
+          {video.status === "ready" && video.playbackUrl ? (
+            <VideoPlayer
+              src={video.playbackUrl}
+              poster={video.thumbnailUrl}
+              videoId={video.id}
+              trackProgress={Boolean(session)}
+              initialPositionSeconds={historyEntry?.positionSeconds ?? 0}
+            />
+          ) : (
+            <div className="flex aspect-video w-full items-center justify-center rounded-lg bg-muted text-sm text-muted-foreground">
+              {video.status === "failed"
+                ? "This video could not be processed."
+                : "This video is still processing."}
+            </div>
+          )}
 
-      <h1 className="mt-5 text-xl font-semibold tracking-tight">{video.title}</h1>
+          <h1 className="mt-5 text-xl font-semibold tracking-tight">
+            {video.title}
+          </h1>
 
-      <div className="mt-3 flex items-center gap-3">
-        <div className="flex size-10 items-center justify-center rounded-full bg-muted text-sm font-medium">
-          {video.channel.name.slice(0, 1).toUpperCase()}
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="flex size-10 items-center justify-center rounded-full bg-muted text-sm font-medium">
+                {video.channel.name.slice(0, 1).toUpperCase()}
+              </div>
+              <div>
+                <a
+                  href={`/channel/${video.channel.handle}`}
+                  className="text-sm font-medium hover:underline"
+                >
+                  {video.channel.name}
+                </a>
+                <p className="text-xs text-muted-foreground">
+                  @{video.channel.handle}
+                </p>
+              </div>
+              {!isOwner ? (
+                <SubscribeButton
+                  channelId={video.channelId}
+                  initialSubscribed={subscribed}
+                  signedIn={Boolean(session)}
+                />
+              ) : null}
+            </div>
+
+            <ReactionButtons
+              videoId={video.id}
+              initialReaction={viewerReaction}
+              initialLikes={likes}
+              initialDislikes={dislikes}
+              signedIn={Boolean(session)}
+            />
+          </div>
+
+          {video.description ? (
+            <p className="mt-5 whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">
+              {video.description}
+            </p>
+          ) : null}
+
+          <CommentsSection
+            videoId={video.id}
+            initialComments={initialComments}
+            signedIn={Boolean(session)}
+            signedInUserId={session?.user.id ?? null}
+          />
         </div>
-        <div>
-          <p className="text-sm font-medium">{video.channel.name}</p>
-          <p className="text-xs text-muted-foreground">@{video.channel.handle}</p>
-        </div>
+
+        <aside className="min-w-0">
+          <h2 className="text-sm font-semibold tracking-tight">
+            More from {video.channel.name}
+          </h2>
+          {related.length === 0 ? (
+            <p className="mt-3 text-sm text-muted-foreground">
+              No other public videos yet.
+            </p>
+          ) : (
+            <div className="mt-3 space-y-4">
+              {related.map((row) => (
+                <VideoCard key={row.id} video={row} />
+              ))}
+            </div>
+          )}
+        </aside>
       </div>
-
-      {video.description ? (
-        <p className="mt-5 whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">
-          {video.description}
-        </p>
-      ) : null}
     </main>
   );
 }

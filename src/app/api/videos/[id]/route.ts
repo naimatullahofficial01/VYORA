@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { videos } from "@/lib/db/schema/app-schema";
+import { notifications, subscriptions, videos } from "@/lib/db/schema/app-schema";
 import { getVideoProvider } from "@/lib/video";
 
 const updateSchema = z.object({
@@ -61,6 +61,9 @@ export async function PATCH(
     );
   }
 
+  const becamePublic =
+    parsed.data.visibility === "public" && video.visibility !== "public";
+
   const [updated] = await db
     .update(videos)
     .set({
@@ -73,6 +76,26 @@ export async function PATCH(
     })
     .where(eq(videos.id, id))
     .returning();
+
+  if (becamePublic) {
+    const subscribers = await db
+      .select({ subscriberId: subscriptions.subscriberId })
+      .from(subscriptions)
+      .where(eq(subscriptions.channelId, video.channelId));
+
+    if (subscribers.length > 0) {
+      await db.insert(notifications).values(
+        subscribers.map((row) => ({
+          userId: row.subscriberId,
+          kind: "new_video" as const,
+          title: `${video.channel.name} published a new video`,
+          body: updated.title,
+          href: `/watch/${updated.id}`,
+          actorName: video.channel.name,
+        })),
+      );
+    }
+  }
 
   return NextResponse.json({ video: updated });
 }

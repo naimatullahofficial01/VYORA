@@ -19,10 +19,10 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "Streamly",
-    template: "%s · Streamly",
+    default: "VYORA",
+    template: "%s · VYORA",
   },
-  description: "Upload, stream and share videos.",
+  description: "Stream, share and discover videos on VYORA.",
 };
 
 export default function RootLayout({

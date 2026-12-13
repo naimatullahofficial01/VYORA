@@ -1,6 +1,7 @@
 import { relations } from "drizzle-orm";
 import {
   bigint,
+  boolean,
   index,
   integer,
   pgEnum,
@@ -34,6 +35,14 @@ export const videoAssetKind = pgEnum("video_asset_kind", [
   "thumbnail",
   "audio",
   "waveform",
+]);
+
+export const reactionKind = pgEnum("reaction_kind", ["like", "dislike"]);
+
+export const notificationKind = pgEnum("notification_kind", [
+  "new_video",
+  "comment",
+  "reply",
 ]);
 
 export const channels = pgTable(
@@ -119,12 +128,133 @@ export const videoAssets = pgTable(
   (table) => [index("video_assets_video_id_idx").on(table.videoId)],
 );
 
+export const subscriptions = pgTable(
+  "subscriptions",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    subscriberId: text("subscriber_id")
+      .notNull()
+      .references(() => authUser.id, { onDelete: "cascade" }),
+    channelId: text("channel_id")
+      .notNull()
+      .references(() => channels.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("subscriptions_subscriber_channel_unique").on(
+      table.subscriberId,
+      table.channelId,
+    ),
+    index("subscriptions_channel_id_idx").on(table.channelId),
+  ],
+);
+
+export const comments = pgTable(
+  "comments",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    videoId: text("video_id")
+      .notNull()
+      .references(() => videos.id, { onDelete: "cascade" }),
+    authorId: text("author_id")
+      .notNull()
+      .references(() => authUser.id, { onDelete: "cascade" }),
+    parentId: text("parent_id"),
+    body: text("body").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("comments_video_id_idx").on(table.videoId),
+    index("comments_parent_id_idx").on(table.parentId),
+  ],
+);
+
+export const videoReactions = pgTable(
+  "video_reactions",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    videoId: text("video_id")
+      .notNull()
+      .references(() => videos.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => authUser.id, { onDelete: "cascade" }),
+    kind: reactionKind("kind").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("video_reactions_video_user_unique").on(table.videoId, table.userId),
+  ],
+);
+
+export const watchHistory = pgTable(
+  "watch_history",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    userId: text("user_id")
+      .notNull()
+      .references(() => authUser.id, { onDelete: "cascade" }),
+    videoId: text("video_id")
+      .notNull()
+      .references(() => videos.id, { onDelete: "cascade" }),
+    positionSeconds: integer("position_seconds").notNull().default(0),
+    completed: boolean("completed").notNull().default(false),
+    watchedAt: timestamp("watched_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("watch_history_user_video_unique").on(table.userId, table.videoId),
+    index("watch_history_user_id_idx").on(table.userId),
+  ],
+);
+
+export const notifications = pgTable(
+  "notifications",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    userId: text("user_id")
+      .notNull()
+      .references(() => authUser.id, { onDelete: "cascade" }),
+    kind: notificationKind("kind").notNull(),
+    title: text("title").notNull(),
+    body: text("body").notNull().default(""),
+    href: text("href").notNull(),
+    actorName: text("actor_name"),
+    readAt: timestamp("read_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [index("notifications_user_id_idx").on(table.userId)],
+);
+
 export const channelsRelations = relations(channels, ({ one, many }) => ({
   owner: one(authUser, {
     fields: [channels.userId],
     references: [authUser.id],
   }),
   videos: many(videos),
+  subscribers: many(subscriptions),
 }));
 
 export const videosRelations = relations(videos, ({ one, many }) => ({
@@ -133,6 +263,8 @@ export const videosRelations = relations(videos, ({ one, many }) => ({
     references: [channels.id],
   }),
   assets: many(videoAssets),
+  comments: many(comments),
+  reactions: many(videoReactions),
 }));
 
 export const videoAssetsRelations = relations(videoAssets, ({ one }) => ({
@@ -142,9 +274,71 @@ export const videoAssetsRelations = relations(videoAssets, ({ one }) => ({
   }),
 }));
 
+export const subscriptionsRelations = relations(subscriptions, ({ one }) => ({
+  subscriber: one(authUser, {
+    fields: [subscriptions.subscriberId],
+    references: [authUser.id],
+  }),
+  channel: one(channels, {
+    fields: [subscriptions.channelId],
+    references: [channels.id],
+  }),
+}));
+
+export const commentsRelations = relations(comments, ({ one, many }) => ({
+  video: one(videos, {
+    fields: [comments.videoId],
+    references: [videos.id],
+  }),
+  author: one(authUser, {
+    fields: [comments.authorId],
+    references: [authUser.id],
+  }),
+  parent: one(comments, {
+    fields: [comments.parentId],
+    references: [comments.id],
+    relationName: "commentReplies",
+  }),
+  replies: many(comments, { relationName: "commentReplies" }),
+}));
+
+export const videoReactionsRelations = relations(videoReactions, ({ one }) => ({
+  video: one(videos, {
+    fields: [videoReactions.videoId],
+    references: [videos.id],
+  }),
+  user: one(authUser, {
+    fields: [videoReactions.userId],
+    references: [authUser.id],
+  }),
+}));
+
+export const watchHistoryRelations = relations(watchHistory, ({ one }) => ({
+  user: one(authUser, {
+    fields: [watchHistory.userId],
+    references: [authUser.id],
+  }),
+  video: one(videos, {
+    fields: [watchHistory.videoId],
+    references: [videos.id],
+  }),
+}));
+
+export const notificationsRelations = relations(notifications, ({ one }) => ({
+  user: one(authUser, {
+    fields: [notifications.userId],
+    references: [authUser.id],
+  }),
+}));
+
 export type Channel = typeof channels.$inferSelect;
 export type NewChannel = typeof channels.$inferInsert;
 export type Video = typeof videos.$inferSelect;
 export type NewVideo = typeof videos.$inferInsert;
 export type VideoAsset = typeof videoAssets.$inferSelect;
 export type NewVideoAsset = typeof videoAssets.$inferInsert;
+export type Subscription = typeof subscriptions.$inferSelect;
+export type Comment = typeof comments.$inferSelect;
+export type VideoReaction = typeof videoReactions.$inferSelect;
+export type WatchHistoryEntry = typeof watchHistory.$inferSelect;
+export type Notification = typeof notifications.$inferSelect;
