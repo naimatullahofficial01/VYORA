@@ -207,6 +207,58 @@ export async function listChannelVideos(channelId: string, limit = 50) {
     .limit(limit);
 }
 
+export type LibraryStatus = "all" | "ready" | "processing" | "failed";
+export type LibrarySort = "newest" | "oldest" | "title" | "views";
+
+/**
+ * Creator library listing with optional status filtering, a title/description
+ * search and a choice of ordering. Views ordering uses the same correlated
+ * subquery pattern as the rest of the analytics queries.
+ */
+export async function listChannelLibraryVideos(
+  channelId: string,
+  options: {
+    status?: LibraryStatus;
+    query?: string;
+    sort?: LibrarySort;
+  } = {},
+) {
+  const status = options.status ?? "all";
+  const sort = options.sort ?? "newest";
+  const query = options.query?.trim();
+
+  const filters = [eq(videos.channelId, channelId)];
+
+  if (status === "ready" || status === "failed") {
+    filters.push(eq(videos.status, status));
+  } else if (status === "processing") {
+    filters.push(inArray(videos.status, ["processing", "uploading"]));
+  }
+
+  if (query) {
+    const term = `%${query}%`;
+    filters.push(or(ilike(videos.title, term), ilike(videos.description, term))!);
+  }
+
+  const orderBy =
+    sort === "oldest"
+      ? [asc(videos.createdAt)]
+      : sort === "title"
+        ? [asc(videos.title)]
+        : sort === "views"
+          ? [
+              desc(sql`(select count(*)::int from ${videoViews} where ${videoViews.videoId} = ${videosIdRef})`),
+              desc(videos.createdAt),
+            ]
+          : [desc(videos.createdAt)];
+
+  return db
+    .select()
+    .from(videos)
+    .where(and(...filters))
+    .orderBy(...orderBy);
+}
+
 export async function listSubscriptionFeed(userId: string, limit = 24) {
   return db
     .select(publicVideoSelect)

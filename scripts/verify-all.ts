@@ -30,6 +30,7 @@ const SCRIPTS = [
   "verify:feeds",
   "verify:seo",
   "verify:search",
+  "verify:library",
 ];
 
 type Result = { name: string; ok: boolean; code: number; tail: string };
