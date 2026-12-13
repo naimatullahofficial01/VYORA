@@ -2,6 +2,7 @@ import type { MetadataRoute } from "next";
 import {
   listAllPublicChannels,
   listAllPublicPlaylists,
+  listAllPublicSeries,
   listAllPublicVideos,
 } from "@/lib/queries";
 import { getSiteUrl } from "@/lib/site-url";
@@ -11,15 +12,18 @@ export const dynamic = "force-dynamic";
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = await getSiteUrl();
 
-  const [videos, channels, playlists] = await Promise.all([
+  const [videos, channels, playlists, seriesRows] = await Promise.all([
     listAllPublicVideos(),
     listAllPublicChannels(),
     listAllPublicPlaylists(),
+    listAllPublicSeries(),
   ]);
 
   const staticRoutes: MetadataRoute.Sitemap = [
     { url: `${base}/`, changeFrequency: "hourly", priority: 1 },
     { url: `${base}/search`, changeFrequency: "weekly", priority: 0.5 },
+    { url: `${base}/trending`, changeFrequency: "daily", priority: 0.7 },
+    { url: `${base}/shorts`, changeFrequency: "daily", priority: 0.7 },
   ];
 
   return [
@@ -39,6 +43,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...playlists.map((playlist) => ({
       url: `${base}/playlists/${playlist.id}`,
       lastModified: playlist.updatedAt,
+      changeFrequency: "weekly" as const,
+      priority: 0.6,
+    })),
+    ...seriesRows.map((entry) => ({
+      url: `${base}/series/${entry.id}`,
+      lastModified: entry.updatedAt ? new Date(entry.updatedAt) : undefined,
       changeFrequency: "weekly" as const,
       priority: 0.6,
     })),

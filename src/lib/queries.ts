@@ -1189,6 +1189,24 @@ export async function listAllPublicPlaylists(limit = 1000) {
     .limit(limit);
 }
 
+/**
+ * Series are only worth indexing when they have at least one public, ready
+ * episode; an empty series page has nothing for a crawler to read.
+ */
+export async function listAllPublicSeries(limit = 1000) {
+  return db
+    .select({
+      id: series.id,
+      updatedAt: sql<Date>`max(${series.updatedAt})`,
+    })
+    .from(series)
+    .innerJoin(videos, eq(videos.seriesId, series.id))
+    .where(and(eq(videos.visibility, "public"), eq(videos.status, "ready")))
+    .groupBy(series.id)
+    .orderBy(desc(sql`max(${series.updatedAt})`))
+    .limit(limit);
+}
+
 export async function listFeedVideos(limit = 40) {
   return db
     .select({

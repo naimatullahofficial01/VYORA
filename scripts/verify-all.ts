@@ -28,6 +28,7 @@ const SCRIPTS = [
   "verify:export",
   "verify:comments",
   "verify:feeds",
+  "verify:seo",
 ];
 
 type Result = { name: string; ok: boolean; code: number; tail: string };

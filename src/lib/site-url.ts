@@ -1,15 +1,28 @@
 import { headers } from "next/headers";
 
+const FALLBACK_SITE_URL = "http://localhost:4000";
+
+/**
+ * Resolves the public base URL. Prefers the request headers, falls back to an
+ * explicit override, and finally to localhost so helpers like the sitemap and
+ * robots files can also be invoked outside a Next request scope (e.g. in
+ * verification scripts).
+ */
 export async function getSiteUrl() {
-  const headerList = await headers();
-  const host =
-    headerList.get("x-forwarded-host") ??
-    headerList.get("host") ??
-    "localhost:4000";
-  const proto =
-    headerList.get("x-forwarded-proto") ??
-    (host.startsWith("localhost") ? "http" : "https");
-  return `${proto}://${host}`;
+  try {
+    const headerList = await headers();
+    const host =
+      headerList.get("x-forwarded-host") ?? headerList.get("host");
+    if (host) {
+      const proto =
+        headerList.get("x-forwarded-proto") ??
+        (host.startsWith("localhost") ? "http" : "https");
+      return `${proto}://${host}`;
+    }
+  } catch {
+    // No request scope; fall through to the configured default.
+  }
+  return process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ?? FALLBACK_SITE_URL;
 }
 
 /**
