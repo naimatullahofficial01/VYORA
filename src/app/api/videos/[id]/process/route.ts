@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import path from "node:path";
+import { existsSync } from "node:fs";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { videoAssets, videos } from "@/lib/db/schema/app-schema";
@@ -36,9 +37,35 @@ export async function POST(
   if (video.status === "ready") {
     return NextResponse.json({ videoId: video.id, status: "ready" });
   }
+  if (video.status === "uploading") {
+    return NextResponse.json(
+      { error: "This video is still uploading." },
+      { status: 409 },
+    );
+  }
 
   const dir = videoDir(video.id);
   const sourcePath = path.join(dir, "source");
+
+  if (!existsSync(sourcePath)) {
+    await db
+      .update(videos)
+      .set({
+        status: "failed",
+        errorMessage: "The source file is missing. Upload the video again.",
+        updatedAt: new Date(),
+      })
+      .where(eq(videos.id, video.id));
+    return NextResponse.json(
+      { error: "The source file is missing. Upload the video again." },
+      { status: 409 },
+    );
+  }
+
+  await db
+    .update(videos)
+    .set({ status: "processing", errorMessage: null, updatedAt: new Date() })
+    .where(eq(videos.id, video.id));
 
   try {
     const result = await transcodeToHls(sourcePath, dir);

@@ -19,7 +19,8 @@
     "smoke:phase03": "bun run scripts/smoke-phase03.ts",
     "verify:pipeline": "bun run scripts/verify-pipeline.ts",
     "verify:studio": "bun run scripts/verify-studio.ts",
-    "verify:ratelimit": "bun run scripts/verify-ratelimit.ts"
+    "verify:ratelimit": "bun run scripts/verify-ratelimit.ts",
+    "verify:lifecycle": "bun run scripts/verify-lifecycle.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1189.0",

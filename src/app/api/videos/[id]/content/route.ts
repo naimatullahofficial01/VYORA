@@ -5,6 +5,7 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { videos } from "@/lib/db/schema/app-schema";
 import { videoDir, writeBuffer } from "@/lib/video/storage";
+import { MAX_UPLOAD_BYTES, looksLikeVideo } from "@/lib/video/validation";
 
 export const maxDuration = 300;
 
@@ -35,6 +36,26 @@ export async function PUT(
   const body = Buffer.from(await request.arrayBuffer());
   if (body.byteLength === 0) {
     return NextResponse.json({ error: "The uploaded file was empty." }, { status: 400 });
+  }
+  if (body.byteLength > MAX_UPLOAD_BYTES) {
+    return NextResponse.json(
+      { error: "Files must be 2 GB or smaller." },
+      { status: 413 },
+    );
+  }
+  if (!looksLikeVideo(body)) {
+    await db
+      .update(videos)
+      .set({
+        status: "failed",
+        errorMessage: "The uploaded file is not a valid video.",
+        updatedAt: new Date(),
+      })
+      .where(eq(videos.id, video.id));
+    return NextResponse.json(
+      { error: "The uploaded file is not a valid video." },
+      { status: 400 },
+    );
   }
 
   const sourcePath = path.join(videoDir(video.id), "source");

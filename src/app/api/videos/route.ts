@@ -7,6 +7,7 @@ import { getOrCreateChannel } from "@/lib/channels";
 import { db } from "@/lib/db";
 import { videos } from "@/lib/db/schema/app-schema";
 import { getVideoProvider } from "@/lib/video";
+import { validateUpload } from "@/lib/video/validation";
 import { RATE_LIMITS, rateLimit, rateLimitResponse } from "@/lib/rate-limit";
 
 const createSchema = z.object({
@@ -83,6 +84,15 @@ export async function POST(request: Request) {
       { error: parsed.error.issues[0]?.message ?? "Invalid upload details." },
       { status: 400 },
     );
+  }
+
+  const validationError = validateUpload({
+    fileName: parsed.data.fileName,
+    contentType: parsed.data.contentType,
+    sizeBytes: parsed.data.sizeBytes ?? null,
+  });
+  if (validationError) {
+    return NextResponse.json({ error: validationError }, { status: 400 });
   }
 
   const channel = await getOrCreateChannel(session.user.id, session.user.name);

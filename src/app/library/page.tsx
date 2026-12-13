@@ -14,6 +14,7 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { Badge } from "@/components/ui/badge";
+import { RetryProcessingButton } from "@/components/retry-processing-button";
 import { auth } from "@/lib/auth";
 import { getOrCreateChannel } from "@/lib/channels";
 import { db } from "@/lib/db";
@@ -107,6 +108,11 @@ export default async function LibraryPage() {
                   <p className="mt-2 text-xs text-destructive">
                     {video.errorMessage}
                   </p>
+                ) : null}
+                {video.status === "failed" && video.provider === "local" ? (
+                  <div className="mt-2">
+                    <RetryProcessingButton videoId={video.id} />
+                  </div>
                 ) : null}
                 <div className="mt-3 flex items-center gap-1">
                   <Button asChild variant="ghost" size="sm" className="-ml-2 gap-1.5">
