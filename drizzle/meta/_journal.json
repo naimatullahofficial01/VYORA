@@ -29,6 +29,13 @@
       "when": 1797182263855,
       "tag": "0003_many_ogun",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797184100542,
+      "tag": "0004_wise_mandroid",
+      "breakpoints": true
     }
   ]
 }

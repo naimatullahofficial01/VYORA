@@ -7,6 +7,15 @@ export function videoDir(videoId: string) {
   return path.join(STORAGE_ROOT, "videos", videoId);
 }
 
+export function captionsDir(videoId: string) {
+  return path.join(STORAGE_ROOT, "captions", videoId);
+}
+
+export function captionFile(videoId: string, language: string) {
+  const safe = language.replace(/[^a-zA-Z0-9_-]/g, "");
+  return path.join(captionsDir(videoId), `${safe}.vtt`);
+}
+
 export async function ensureDir(dir: string) {
   await mkdir(dir, { recursive: true });
 }

@@ -1,11 +1,14 @@
-import { and, desc, eq, getTableName, gte, ilike, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, getTableName, gte, ilike, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   channels,
   comments,
+  playlistVideos,
+  playlists,
   savedVideos,
   subscriptions,
   videos,
+  videoCaptions,
   videoReactions,
   videoViews,
   watchHistory,
@@ -15,6 +18,7 @@ import {
 // table name, so a correlated subquery would compare the inner table's column
 // with itself. Qualifying the outer reference keeps the subquery correct.
 const videosIdRef = sql.raw(`"${getTableName(videos)}"."id"`);
+const playlistsIdRef = sql.raw(`"${getTableName(playlists)}"."id"`);
 
 export const publicVideoSelect = {
   id: videos.id,
@@ -205,6 +209,95 @@ export async function listSavedVideos(userId: string) {
     .innerJoin(channels, eq(videos.channelId, channels.id))
     .where(eq(savedVideos.userId, userId))
     .orderBy(desc(savedVideos.createdAt));
+}
+
+// ---------- playlists ----------
+
+export async function listChannelPlaylists(channelId: string) {
+  const rows = await db
+    .select({
+      id: playlists.id,
+      title: playlists.title,
+      description: playlists.description,
+      visibility: playlists.visibility,
+      createdAt: playlists.createdAt,
+      updatedAt: playlists.updatedAt,
+      videoCount: sql<number>`(
+        select count(*)::int from ${playlistVideos}
+        where ${playlistVideos.playlistId} = ${playlistsIdRef}
+      )`,
+    })
+    .from(playlists)
+    .where(eq(playlists.channelId, channelId))
+    .orderBy(desc(playlists.updatedAt));
+
+  return rows;
+}
+
+export async function getPlaylist(playlistId: string) {
+  const row = await db.query.playlists.findFirst({
+    where: eq(playlists.id, playlistId),
+    with: { channel: true },
+  });
+  return row ?? null;
+}
+
+export async function listPlaylistVideos(playlistId: string) {
+  return db
+    .select({
+      ...publicVideoSelect,
+      position: playlistVideos.position,
+      addedAt: playlistVideos.addedAt,
+    })
+    .from(playlistVideos)
+    .innerJoin(videos, eq(playlistVideos.videoId, videos.id))
+    .innerJoin(channels, eq(videos.channelId, channels.id))
+    .where(eq(playlistVideos.playlistId, playlistId))
+    .orderBy(asc(playlistVideos.position), asc(playlistVideos.addedAt));
+}
+
+export async function isVideoInPlaylist(playlistId: string, videoId: string) {
+  const row = await db.query.playlistVideos.findFirst({
+    where: and(
+      eq(playlistVideos.playlistId, playlistId),
+      eq(playlistVideos.videoId, videoId),
+    ),
+  });
+  return Boolean(row);
+}
+
+export async function nextPlaylistPosition(playlistId: string) {
+  const [row] = await db
+    .select({ position: sql<number>`coalesce(max(${playlistVideos.position}), -1)::int` })
+    .from(playlistVideos)
+    .where(eq(playlistVideos.playlistId, playlistId));
+  return (row?.position ?? -1) + 1;
+}
+
+// ---------- captions ----------
+
+export async function listVideoCaptions(videoId: string) {
+  return db
+    .select({
+      id: videoCaptions.id,
+      language: videoCaptions.language,
+      label: videoCaptions.label,
+      kind: videoCaptions.kind,
+      url: videoCaptions.url,
+    })
+    .from(videoCaptions)
+    .where(eq(videoCaptions.videoId, videoId))
+    .orderBy(asc(videoCaptions.language));
+}
+
+export async function getVideoCaption(videoId: string, language: string) {
+  const row = await db.query.videoCaptions.findFirst({
+    where: and(
+      eq(videoCaptions.videoId, videoId),
+      eq(videoCaptions.language, language),
+    ),
+  });
+  return row ?? null;
 }
 
 // ---------- studio analytics ----------

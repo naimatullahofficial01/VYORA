@@ -45,6 +45,8 @@ export const notificationKind = pgEnum("notification_kind", [
   "reply",
 ]);
 
+export const videoCaptionKind = pgEnum("caption_kind", ["manual", "auto"]);
+
 export const channels = pgTable(
   "channels",
   {
@@ -292,6 +294,82 @@ export const savedVideos = pgTable(
   ],
 );
 
+export const playlists = pgTable(
+  "playlists",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    channelId: text("channel_id")
+      .notNull()
+      .references(() => channels.id, { onDelete: "cascade" }),
+    title: text("title").notNull().default("Untitled playlist"),
+    description: text("description").notNull().default(""),
+    visibility: videoVisibility("visibility").notNull().default("public"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("playlists_channel_id_idx").on(table.channelId),
+  ],
+);
+
+export const playlistVideos = pgTable(
+  "playlist_videos",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    playlistId: text("playlist_id")
+      .notNull()
+      .references(() => playlists.id, { onDelete: "cascade" }),
+    videoId: text("video_id")
+      .notNull()
+      .references(() => videos.id, { onDelete: "cascade" }),
+    position: integer("position").notNull().default(0),
+    addedAt: timestamp("added_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("playlist_videos_playlist_video_unique").on(
+      table.playlistId,
+      table.videoId,
+    ),
+    index("playlist_videos_playlist_id_idx").on(table.playlistId),
+  ],
+);
+
+export const videoCaptions = pgTable(
+  "video_captions",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    videoId: text("video_id")
+      .notNull()
+      .references(() => videos.id, { onDelete: "cascade" }),
+    language: text("language").notNull().default("en"),
+    label: text("label").notNull().default("English"),
+    kind: videoCaptionKind("caption_kind").notNull().default("manual"),
+    url: text("url").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("video_captions_video_language_unique").on(
+      table.videoId,
+      table.language,
+    ),
+    index("video_captions_video_id_idx").on(table.videoId),
+  ],
+);
+
 export const channelsRelations = relations(channels, ({ one, many }) => ({
   owner: one(authUser, {
     fields: [channels.userId],
@@ -299,6 +377,7 @@ export const channelsRelations = relations(channels, ({ one, many }) => ({
   }),
   videos: many(videos),
   subscribers: many(subscriptions),
+  playlists: many(playlists),
 }));
 
 export const videosRelations = relations(videos, ({ one, many }) => ({
@@ -311,6 +390,8 @@ export const videosRelations = relations(videos, ({ one, many }) => ({
   reactions: many(videoReactions),
   views: many(videoViews),
   savedBy: many(savedVideos),
+  captions: many(videoCaptions),
+  playlists: many(playlistVideos),
 }));
 
 export const videoAssetsRelations = relations(videoAssets, ({ one }) => ({
@@ -399,6 +480,32 @@ export const savedVideosRelations = relations(savedVideos, ({ one }) => ({
   }),
 }));
 
+export const playlistsRelations = relations(playlists, ({ one, many }) => ({
+  channel: one(channels, {
+    fields: [playlists.channelId],
+    references: [channels.id],
+  }),
+  items: many(playlistVideos),
+}));
+
+export const playlistVideosRelations = relations(playlistVideos, ({ one }) => ({
+  playlist: one(playlists, {
+    fields: [playlistVideos.playlistId],
+    references: [playlists.id],
+  }),
+  video: one(videos, {
+    fields: [playlistVideos.videoId],
+    references: [videos.id],
+  }),
+}));
+
+export const videoCaptionsRelations = relations(videoCaptions, ({ one }) => ({
+  video: one(videos, {
+    fields: [videoCaptions.videoId],
+    references: [videos.id],
+  }),
+}));
+
 export type Channel = typeof channels.$inferSelect;
 export type NewChannel = typeof channels.$inferInsert;
 export type Video = typeof videos.$inferSelect;
@@ -412,3 +519,7 @@ export type WatchHistoryEntry = typeof watchHistory.$inferSelect;
 export type Notification = typeof notifications.$inferSelect;
 export type VideoView = typeof videoViews.$inferSelect;
 export type SavedVideo = typeof savedVideos.$inferSelect;
+export type Playlist = typeof playlists.$inferSelect;
+export type NewPlaylist = typeof playlists.$inferInsert;
+export type PlaylistVideo = typeof playlistVideos.$inferSelect;
+export type VideoCaption = typeof videoCaptions.$inferSelect;
