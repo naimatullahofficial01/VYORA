@@ -29,6 +29,7 @@
     "verify:traffic": "bun run scripts/verify-traffic.ts",
     "verify:thumbnails": "bun run scripts/verify-thumbnails.ts",
     "verify:notifications": "bun run scripts/verify-notifications.ts",
+    "verify:export": "bun run scripts/verify-export.ts",
     "backfill:thumbnails": "bun run scripts/backfill-thumbnails.ts"
   },
   "dependencies": {

@@ -581,6 +581,52 @@ export async function getStudioStats(channelId: string) {
   return rows;
 }
 
+export async function getStudioExportRows(channelId: string, days: number) {
+  const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+
+  return db
+    .select({
+      id: videos.id,
+      title: videos.title,
+      status: videos.status,
+      visibility: videos.visibility,
+      format: videos.format,
+      category: videos.category,
+      publishedAt: videos.publishedAt,
+      viewsInRange: sql<number>`(
+        select count(*)::int from ${videoViews}
+        where ${videoViews.videoId} = ${videosIdRef}
+          and ${videoViews.viewedAt} >= ${since}
+      )`,
+      viewsAllTime: sql<number>`(
+        select count(*)::int from ${videoViews}
+        where ${videoViews.videoId} = ${videosIdRef}
+      )`,
+      likes: sql<number>`(
+        select count(*)::int from ${videoReactions}
+        where ${videoReactions.videoId} = ${videosIdRef}
+          and ${videoReactions.kind} = 'like'
+      )`,
+      dislikes: sql<number>`(
+        select count(*)::int from ${videoReactions}
+        where ${videoReactions.videoId} = ${videosIdRef}
+          and ${videoReactions.kind} = 'dislike'
+      )`,
+      comments: sql<number>`(
+        select count(*)::int from ${comments}
+        where ${comments.videoId} = ${videosIdRef}
+          and ${comments.status} = 'published'
+      )`,
+      watchSeconds: sql<number>`coalesce((
+        select sum(${watchHistory.positionSeconds})::int from ${watchHistory}
+        where ${watchHistory.videoId} = ${videosIdRef}
+      ), 0)`,
+    })
+    .from(videos)
+    .where(eq(videos.channelId, channelId))
+    .orderBy(desc(videos.createdAt));
+}
+
 export async function getVideoAnalytics(videoId: string, channelId: string) {
   const since = new Date();
   since.setDate(since.getDate() - 30);

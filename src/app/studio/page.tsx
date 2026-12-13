@@ -102,6 +102,11 @@ export default async function StudioPage({
             <Link href="/studio/series">Series</Link>
           </Button>
           <Button asChild variant="outline" size="sm">
+            <a href={`/api/studio/export?range=${range}`} download>
+              Export CSV
+            </a>
+          </Button>
+          <Button asChild variant="outline" size="sm">
             <Link href="/library">Manage videos</Link>
           </Button>
         </div>
