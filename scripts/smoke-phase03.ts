@@ -18,13 +18,22 @@ function check(label: string, condition: boolean, detail?: unknown) {
 }
 
 async function fetchText(path: string) {
-  const response = await fetch(`${BASE}${path}`, { redirect: "manual" });
-  return {
-    status: response.status,
-    body: await response.text().catch(() => ""),
-    location: response.headers.get("location"),
-    contentType: response.headers.get("content-type") ?? "",
-  };
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    try {
+      const response = await fetch(`${BASE}${path}`, { redirect: "manual" });
+      return {
+        status: response.status,
+        body: await response.text().catch(() => ""),
+        location: response.headers.get("location"),
+        contentType: response.headers.get("content-type") ?? "",
+      };
+    } catch (error) {
+      lastError = error;
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+    }
+  }
+  throw lastError;
 }
 
 const home = await fetchText("/");
