@@ -15,7 +15,13 @@ import {
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { channels } from "@/lib/db/schema/app-schema";
-import { countSubscribers, isSubscribed, listChannelVideos, listPublicChannelPlaylists } from "@/lib/queries";
+import {
+  countSubscribers,
+  isSubscribed,
+  listChannelVideos,
+  listPublicChannelPlaylists,
+  listPublicChannelSeries,
+} from "@/lib/queries";
 import { getSiteUrl } from "@/lib/site-url";
 
 export async function generateMetadata({
@@ -71,12 +77,14 @@ export default async function ChannelPage({
 
   const session = await auth.api.getSession({ headers: await headers() });
   const isOwner = session?.user.id === channel.userId;
-  const [rows, subscriberCount, subscribed, playlists] = await Promise.all([
-    listChannelVideos(channel.id, 60),
-    countSubscribers(channel.id),
-    session ? isSubscribed(session.user.id, channel.id) : Promise.resolve(false),
-    listPublicChannelPlaylists(channel.id),
-  ]);
+  const [rows, subscriberCount, subscribed, playlists, seriesRows] =
+    await Promise.all([
+      listChannelVideos(channel.id, 60),
+      countSubscribers(channel.id),
+      session ? isSubscribed(session.user.id, channel.id) : Promise.resolve(false),
+      listPublicChannelPlaylists(channel.id),
+      listPublicChannelSeries(channel.id),
+    ]);
 
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-8">
@@ -135,6 +143,29 @@ export default async function ChannelPage({
           ))}
         </div>
       )}
+
+      {seriesRows.length > 0 ? (
+        <>
+          <h2 className="mt-12 text-lg font-semibold tracking-tight">Series</h2>
+          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {seriesRows.map((row) => (
+              <Link
+                key={row.id}
+                href={`/series/${row.id}`}
+                className="rounded-lg border p-4 transition-colors hover:bg-accent"
+              >
+                <div className="flex items-center gap-2 text-sm font-medium">
+                  <ListVideo className="size-4 text-muted-foreground" />
+                  {row.title}
+                </div>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {row.episodeCount} episode{row.episodeCount === 1 ? "" : "s"}
+                </p>
+              </Link>
+            ))}
+          </div>
+        </>
+      ) : null}
 
       {playlists.length > 0 ? (
         <>

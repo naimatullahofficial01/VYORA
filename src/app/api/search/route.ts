@@ -4,6 +4,10 @@ import { searchVideos } from "@/lib/queries";
 
 const querySchema = z.object({
   q: z.string().trim().min(1).max(120),
+  sort: z.enum(["relevance", "newest", "views"]).optional(),
+  duration: z.enum(["short", "medium", "long"]).optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+  offset: z.coerce.number().int().min(0).optional(),
 });
 
 export async function GET(request: Request) {
@@ -14,6 +18,11 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Enter a search term." }, { status: 400 });
   }
 
-  const results = await searchVideos(parsed.data.q);
+  const results = await searchVideos(parsed.data.q, {
+    sort: parsed.data.sort,
+    duration: parsed.data.duration,
+    limit: parsed.data.limit,
+    offset: parsed.data.offset,
+  });
   return NextResponse.json({ results });
 }

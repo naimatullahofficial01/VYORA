@@ -247,32 +247,74 @@ export async function listWatchHistory(userId: string, limit = 60) {
     .limit(limit);
 }
 
-export async function searchVideos(query: string, limit = 40) {
+export type SearchSort = "relevance" | "newest" | "views";
+export type SearchDuration = "short" | "medium" | "long";
+
+export type SearchOptions = {
+  limit?: number;
+  offset?: number;
+  sort?: SearchSort;
+  duration?: SearchDuration;
+};
+
+export async function searchVideos(
+  query: string,
+  options: SearchOptions | number = {},
+) {
+  const resolved: SearchOptions =
+    typeof options === "number" ? { limit: options } : options;
+  const limit = resolved.limit ?? 40;
+  const offset = resolved.offset ?? 0;
+  const sort = resolved.sort ?? "newest";
+  const duration = resolved.duration;
+
   const term = `%${query}%`;
   const tagTerm = `%${normalizeTag(query) || query}%`;
+
+  const filters = [
+    eq(videos.visibility, "public"),
+    eq(videos.status, "ready"),
+    or(
+      ilike(videos.title, term),
+      ilike(videos.description, term),
+      ilike(videos.category, term),
+      ilike(channels.name, term),
+      ilike(channels.handle, term),
+      sql`exists (
+        select 1 from unnest(${videos.tags}) as search_tag
+        where search_tag ilike ${tagTerm}
+      )`,
+    ),
+  ];
+
+  if (duration === "short") {
+    filters.push(sql`${videos.durationSeconds} is not null and ${videos.durationSeconds} <= 240`);
+  } else if (duration === "medium") {
+    filters.push(
+      sql`${videos.durationSeconds} > 240 and ${videos.durationSeconds} <= 1200`,
+    );
+  } else if (duration === "long") {
+    filters.push(sql`${videos.durationSeconds} > 1200`);
+  }
+
+  const orderBy =
+    sort === "views"
+      ? [desc(sql`(select count(*)::int from ${videoViews} where ${videoViews.videoId} = ${videosIdRef})`), desc(videos.publishedAt)]
+      : sort === "relevance"
+        ? [
+            sql`case when ${videos.title} ilike ${term} then 0 when ${videos.category} ilike ${term} then 1 else 2 end`,
+            desc(videos.publishedAt),
+          ]
+        : [desc(videos.publishedAt)];
+
   return db
     .select(publicVideoSelect)
     .from(videos)
     .innerJoin(channels, eq(videos.channelId, channels.id))
-    .where(
-      and(
-        eq(videos.visibility, "public"),
-        eq(videos.status, "ready"),
-        or(
-          ilike(videos.title, term),
-          ilike(videos.description, term),
-          ilike(videos.category, term),
-          ilike(channels.name, term),
-          ilike(channels.handle, term),
-          sql`exists (
-            select 1 from unnest(${videos.tags}) as search_tag
-            where search_tag ilike ${tagTerm}
-          )`,
-        ),
-      ),
-    )
-    .orderBy(desc(videos.publishedAt))
-    .limit(limit);
+    .where(and(...filters))
+    .orderBy(...orderBy)
+    .limit(limit)
+    .offset(offset);
 }
 
 export async function listSubscribedChannels(userId: string) {
@@ -726,6 +768,25 @@ export async function listSeriesEpisodes(seriesId: string) {
 }
 
 export async function listChannelSeries(channelId: string) {
+  return db
+    .select({
+      id: series.id,
+      title: series.title,
+      description: series.description,
+      episodeCount: sql<number>`(
+        select count(*)::int from ${videos}
+        where ${videos.seriesId} = ${seriesIdRef}
+          and ${videos.visibility} = 'public'
+          and ${videos.status} = 'ready'
+      )`,
+      updatedAt: series.updatedAt,
+    })
+    .from(series)
+    .where(eq(series.channelId, channelId))
+    .orderBy(desc(series.updatedAt));
+}
+
+export async function listPublicChannelSeries(channelId: string) {
   return db
     .select({
       id: series.id,
