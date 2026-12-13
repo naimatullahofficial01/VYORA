@@ -28,6 +28,7 @@
     "verify:indexes": "bun run scripts/verify-indexes.ts",
     "verify:traffic": "bun run scripts/verify-traffic.ts",
     "verify:thumbnails": "bun run scripts/verify-thumbnails.ts",
+    "verify:notifications": "bun run scripts/verify-notifications.ts",
     "backfill:thumbnails": "bun run scripts/backfill-thumbnails.ts"
   },
   "dependencies": {

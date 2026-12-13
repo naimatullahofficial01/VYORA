@@ -5,6 +5,7 @@ import { auth } from "@/lib/auth";
 import { normalizeTags } from "@/lib/categories";
 import { db } from "@/lib/db";
 import { notifications, series, subscriptions, videos } from "@/lib/db/schema/app-schema";
+import { filterNotifiableUserIds } from "@/lib/notification-preferences";
 import { getVideoProvider } from "@/lib/video";
 
 const updateSchema = z.object({
@@ -103,16 +104,22 @@ export async function PATCH(
       .where(eq(subscriptions.channelId, video.channelId));
 
     if (subscribers.length > 0) {
-      await db.insert(notifications).values(
-        subscribers.map((row) => ({
-          userId: row.subscriberId,
-          kind: "new_video" as const,
-          title: `${video.channel.name} published a new video`,
-          body: updated.title,
-          href: `/watch/${updated.id}`,
-          actorName: video.channel.name,
-        })),
+      const recipients = await filterNotifiableUserIds(
+        subscribers.map((row) => row.subscriberId),
+        "new_video",
       );
+      if (recipients.length > 0) {
+        await db.insert(notifications).values(
+          recipients.map((userId) => ({
+            userId,
+            kind: "new_video" as const,
+            title: `${video.channel.name} published a new video`,
+            body: updated.title,
+            href: `/watch/${updated.id}`,
+            actorName: video.channel.name,
+          })),
+        );
+      }
     }
   }
 

@@ -2,6 +2,7 @@ import { and, asc, eq, or } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
+import { canNotifyUser } from "@/lib/notification-preferences";
 import { RATE_LIMITS, rateLimit, rateLimitResponse } from "@/lib/rate-limit";
 import { db } from "@/lib/db";
 import { comments, notifications, videos } from "@/lib/db/schema/app-schema";
@@ -135,16 +136,20 @@ export async function POST(
   const recipientId = parsed.data.parentId ? parentAuthorId : video.channel.userId;
 
   if (recipientId && recipientId !== session.user.id) {
-    await db.insert(notifications).values({
-      userId: recipientId,
-      kind: parsed.data.parentId ? "reply" : "comment",
-      title: parsed.data.parentId
-        ? `${session.user.name} replied to your comment`
-        : `${session.user.name} commented on your video`,
-      body: parsed.data.body.slice(0, 140),
-      href: `/watch/${videoId}`,
-      actorName: session.user.name,
-    });
+    const kind = parsed.data.parentId ? "reply" : "comment";
+    const wantsNotification = await canNotifyUser(recipientId, kind);
+    if (wantsNotification) {
+      await db.insert(notifications).values({
+        userId: recipientId,
+        kind,
+        title: parsed.data.parentId
+          ? `${session.user.name} replied to your comment`
+          : `${session.user.name} commented on your video`,
+        body: parsed.data.body.slice(0, 140),
+        href: `/watch/${videoId}`,
+        actorName: session.user.name,
+      });
+    }
   }
 
   return NextResponse.json({

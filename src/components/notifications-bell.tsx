@@ -119,6 +119,15 @@ export function NotificationsBell({ signedIn }: { signedIn: boolean }) {
             ))
           )}
         </ScrollArea>
+        <DropdownMenuSeparator className="my-0" />
+        <DropdownMenuItem asChild>
+          <Link
+            href="/settings/notifications"
+            className="justify-center text-xs text-muted-foreground"
+          >
+            Notification settings
+          </Link>
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );

@@ -346,6 +346,18 @@ export const notifications = pgTable(
   ],
 );
 
+export const notificationPreferences = pgTable("notification_preferences", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => authUser.id, { onDelete: "cascade" }),
+  newVideo: boolean("new_video").notNull().default(true),
+  comments: boolean("comments").notNull().default(true),
+  replies: boolean("replies").notNull().default(true),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
 export const videoViews = pgTable(
   "video_views",
   {
