@@ -731,6 +731,51 @@ export async function listPlaylistVideos(playlistId: string) {
     .orderBy(asc(playlistVideos.position), asc(playlistVideos.addedAt));
 }
 
+/**
+ * Position of a video inside a playlist plus its neighbours, used to render
+ * prev/next navigation on the watch page. Returns null when the video is not
+ * part of the playlist. Visibility is enforced by the caller.
+ */
+export async function getPlaylistContext(playlistId: string, videoId: string) {
+  const playlist = await getPlaylist(playlistId);
+  if (!playlist) return null;
+
+  const items = await listPlaylistVideos(playlistId);
+  const index = items.findIndex((item) => item.id === videoId);
+  if (index === -1) return null;
+
+  return {
+    playlist,
+    items,
+    index,
+    previous: index > 0 ? items[index - 1] : null,
+    next: index < items.length - 1 ? items[index + 1] : null,
+  };
+}
+
+export async function listPublicPlaylistsContaining(videoId: string, limit = 5) {
+  return db
+    .select({
+      id: playlists.id,
+      title: playlists.title,
+      channelHandle: channels.handle,
+      channelName: channels.name,
+      videoCount: sql<number>`(
+        select count(*)::int from ${playlistVideos}
+        where ${playlistVideos.playlistId} = ${playlistsIdRef}
+      )`,
+    })
+    .from(playlistVideos)
+    .innerJoin(playlists, eq(playlistVideos.playlistId, playlists.id))
+    .innerJoin(channels, eq(playlists.channelId, channels.id))
+    .where(
+      and(eq(playlistVideos.videoId, videoId), eq(playlists.visibility, "public")),
+    )
+    .groupBy(playlists.id, playlists.title, channels.handle, channels.name, playlists.updatedAt)
+    .orderBy(desc(playlists.updatedAt))
+    .limit(limit);
+}
+
 export async function isVideoInPlaylist(playlistId: string, videoId: string) {
   const row = await db.query.playlistVideos.findFirst({
     where: and(

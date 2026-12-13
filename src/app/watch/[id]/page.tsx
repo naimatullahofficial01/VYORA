@@ -21,6 +21,8 @@ import { videos } from "@/lib/db/schema/app-schema";import {
   isSaved,
   isSubscribed,
   getSeriesContext,
+  getPlaylistContext,
+  listPublicPlaylistsContaining,
   listRelatedVideos,
   listVideoCaptions,
   listVideoCommentsPage,
@@ -76,10 +78,13 @@ export async function generateMetadata({
 
 export default async function WatchPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ list?: string }>;
 }) {
   const { id } = await params;
+  const { list: listParam } = await searchParams;
 
   const video = await db.query.videos.findFirst({
     where: eq(videos.id, id),
@@ -125,6 +130,22 @@ export default async function WatchPage({
   );
 
   const seriesContext = await getSeriesContext(video.id);
+
+  const [playlistContext, appearsIn] = await Promise.all([
+    listParam ? getPlaylistContext(listParam, video.id) : Promise.resolve(null),
+    video.visibility === "public"
+      ? listPublicPlaylistsContaining(video.id)
+      : Promise.resolve([]),
+  ]);
+  const activePlaylist =
+    playlistContext &&
+    (playlistContext.playlist.visibility === "public" || isOwner)
+      ? playlistContext
+      : null;
+  const playlistHref = (videoId: string) =>
+    activePlaylist
+      ? `/watch/${videoId}?list=${activePlaylist.playlist.id}`
+      : `/watch/${videoId}`;
 
   const captionRows = await listVideoCaptions(video.id);
   const captions = captionRows.map((caption) => ({
@@ -274,6 +295,63 @@ export default async function WatchPage({
                     {seriesContext.next.title} →
                   </Link>
                 ) : null}
+              </div>
+            </div>
+          ) : null}
+
+          {activePlaylist ? (
+            <div className="mt-5 rounded-lg border p-4">
+              <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                Playlist
+              </p>
+              <Link
+                href={`/playlists/${activePlaylist.playlist.id}`}
+                className="mt-1 block text-sm font-semibold hover:underline"
+              >
+                {activePlaylist.playlist.title}
+              </Link>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Video {activePlaylist.index + 1} of {activePlaylist.items.length}
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {activePlaylist.previous ? (
+                  <Link
+                    href={playlistHref(activePlaylist.previous.id)}
+                    className="rounded-md border px-3 py-1.5 text-xs font-medium transition-colors hover:bg-accent"
+                  >
+                    ← {activePlaylist.previous.title}
+                  </Link>
+                ) : null}
+                {activePlaylist.next ? (
+                  <Link
+                    href={playlistHref(activePlaylist.next.id)}
+                    className="rounded-md border px-3 py-1.5 text-xs font-medium transition-colors hover:bg-accent"
+                  >
+                    {activePlaylist.next.title} →
+                  </Link>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
+
+          {!activePlaylist && appearsIn.length > 0 ? (
+            <div className="mt-5 rounded-lg border p-4">
+              <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                Appears in
+              </p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {appearsIn.map((playlist) => (
+                  <Link
+                    key={playlist.id}
+                    href={`/watch/${video.id}?list=${playlist.id}`}
+                    className="rounded-md border px-3 py-1.5 text-xs font-medium transition-colors hover:bg-accent"
+                  >
+                    {playlist.title}
+                    <span className="ml-1 text-muted-foreground">
+                      · {playlist.videoCount}
+                    </span>
+                  </Link>
+                ))}
               </div>
             </div>
           ) : null}
