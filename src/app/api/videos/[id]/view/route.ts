@@ -5,9 +5,12 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { videos, videoViews } from "@/lib/db/schema/app-schema";
 import { countViews } from "@/lib/queries";
+import { classifyTraffic, sanitizeUtmSource } from "@/lib/traffic";
 
 const viewSchema = z.object({
   viewerKey: z.string().trim().min(8).max(120),
+  referrer: z.string().trim().max(2000).optional(),
+  utmSource: z.string().trim().max(120).optional(),
 });
 
 export async function POST(
@@ -44,12 +47,22 @@ export async function POST(
     ? `user:${session.user.id}`
     : parsed.data.viewerKey;
 
+  const siteHost =
+    request.headers.get("x-forwarded-host") ?? request.headers.get("host");
+  const traffic = classifyTraffic({
+    referrer: parsed.data.referrer,
+    siteHost,
+  });
+
   const inserted = await db
     .insert(videoViews)
     .values({
       videoId,
       userId: session?.user.id ?? null,
       viewerKey,
+      source: traffic.source,
+      sourceHost: traffic.sourceHost,
+      utmSource: sanitizeUtmSource(parsed.data.utmSource),
       viewedAt: new Date(),
     })
     .onConflictDoNothing({

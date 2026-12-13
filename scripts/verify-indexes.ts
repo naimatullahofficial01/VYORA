@@ -26,6 +26,7 @@ const EXPECTED_INDEXES = [
   "comments_video_status_idx",
   "comments_status_idx",
   "video_views_video_viewed_idx",
+  "video_views_video_source_idx",
   "video_views_viewed_at_idx",
   "watch_history_video_id_idx",
   "watch_history_watched_at_idx",
@@ -102,7 +103,7 @@ try {
   );
   check(
     "per-video views use an index scan",
-    views.plan.includes("Index Scan"),
+    views.plan.includes("Index Scan") || views.plan.includes("Index Only Scan"),
     views.plan,
   );
 

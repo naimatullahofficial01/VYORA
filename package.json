@@ -25,7 +25,8 @@
     "verify:discovery": "bun run scripts/verify-discovery.ts",
     "verify:studio-range": "bun run scripts/verify-studio-range.ts",
     "verify:moderation": "bun run scripts/verify-moderation.ts",
-    "verify:indexes": "bun run scripts/verify-indexes.ts"
+    "verify:indexes": "bun run scripts/verify-indexes.ts",
+    "verify:traffic": "bun run scripts/verify-traffic.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1189.0",

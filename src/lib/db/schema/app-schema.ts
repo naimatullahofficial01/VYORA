@@ -357,6 +357,9 @@ export const videoViews = pgTable(
       .references(() => videos.id, { onDelete: "cascade" }),
     userId: text("user_id").references(() => authUser.id, { onDelete: "cascade" }),
     viewerKey: text("viewer_key").notNull(),
+    source: text("source").notNull().default("direct"),
+    sourceHost: text("source_host"),
+    utmSource: text("utm_source"),
     viewedAt: timestamp("viewed_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -364,6 +367,7 @@ export const videoViews = pgTable(
   (table) => [
     index("video_views_user_id_idx").on(table.userId),
     index("video_views_video_viewed_idx").on(table.videoId, table.viewedAt),
+    index("video_views_video_source_idx").on(table.videoId, table.source),
     index("video_views_viewed_at_idx").on(table.viewedAt),
     uniqueIndex("video_views_video_viewer_unique").on(table.videoId, table.viewerKey),
   ],

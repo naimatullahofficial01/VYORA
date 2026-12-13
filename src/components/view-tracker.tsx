@@ -25,10 +25,15 @@ export function ViewTracker({ videoId }: { videoId: string }) {
     if (!viewerKey) return;
 
     const controller = new AbortController();
+    const params = new URLSearchParams(window.location.search);
     void fetch(`/api/videos/${videoId}/view`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ viewerKey }),
+      body: JSON.stringify({
+        viewerKey,
+        referrer: document.referrer || undefined,
+        utmSource: params.get("utm_source") ?? undefined,
+      }),
       signal: controller.signal,
     }).catch(() => undefined);
 

@@ -13,11 +13,17 @@ import {
   Users,
 } from "lucide-react";
 import { StudioViewsChart } from "@/components/studio-views-chart";
+import { CampaignList, TrafficBreakdown } from "@/components/traffic-breakdown";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { auth } from "@/lib/auth";
 import { getOrCreateChannel } from "@/lib/channels";
-import { getVideoAnalytics, getVideoViewsOverTime } from "@/lib/queries";
+import {
+  getVideoAnalytics,
+  getVideoCampaigns,
+  getVideoTrafficSources,
+  getVideoViewsOverTime,
+} from "@/lib/queries";
 import { fillSeries, formatWatchTime } from "@/lib/views-series";
 
 export const metadata: Metadata = {
@@ -41,7 +47,11 @@ export default async function VideoAnalyticsPage({
     notFound();
   }
 
-  const rawSeries = await getVideoViewsOverTime(id, 30);
+  const [rawSeries, traffic, campaigns] = await Promise.all([
+    getVideoViewsOverTime(id, 30),
+    getVideoTrafficSources(id, 30),
+    getVideoCampaigns(id, 30),
+  ]);
   const series = fillSeries(rawSeries, 30);
   const likeShare =
     analytics.likes + analytics.dislikes > 0
@@ -152,6 +162,26 @@ export default async function VideoAnalyticsPage({
           )}
         </CardContent>
       </Card>
+
+      <div className="mt-6 grid gap-6 md:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Traffic sources</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <TrafficBreakdown rows={traffic} />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Campaigns</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <CampaignList rows={campaigns} />
+          </CardContent>
+        </Card>
+      </div>
 
       <Card className="mt-6">
         <CardHeader>

@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { BarChart3, Eye, MessageSquare, ThumbsUp, Users } from "lucide-react";
 import { StudioViewsChart } from "@/components/studio-views-chart";
+import { CampaignList, TrafficBreakdown } from "@/components/traffic-breakdown";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -26,7 +27,9 @@ import { auth } from "@/lib/auth";
 import { getOrCreateChannel } from "@/lib/channels";
 import {
   countModerationQueue,
+  getChannelCampaigns,
   getChannelTotals,
+  getChannelTrafficSources,
   getStudioStats,
   getViewsOverTime,
 } from "@/lib/queries";
@@ -56,12 +59,15 @@ export default async function StudioPage({
     : 28;
 
   const channel = await getOrCreateChannel(session.user.id, session.user.name);
-  const [totals, stats, rawSeries, moderationCount] = await Promise.all([
-    getChannelTotals(channel.id, range),
-    getStudioStats(channel.id),
-    getViewsOverTime(channel.id, range),
-    countModerationQueue(channel.id),
-  ]);
+  const [totals, stats, rawSeries, moderationCount, traffic, campaigns] =
+    await Promise.all([
+      getChannelTotals(channel.id, range),
+      getStudioStats(channel.id),
+      getViewsOverTime(channel.id, range),
+      countModerationQueue(channel.id),
+      getChannelTrafficSources(channel.id, range),
+      getChannelCampaigns(channel.id, range),
+    ]);
 
   const series = fillSeries(rawSeries, range);
 
@@ -150,6 +156,26 @@ export default async function StudioPage({
           )}
         </CardContent>
       </Card>
+
+      <div className="mt-6 grid gap-6 md:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Traffic sources</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <TrafficBreakdown rows={traffic} />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Campaigns</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <CampaignList rows={campaigns} />
+          </CardContent>
+        </Card>
+      </div>
 
       <Card className="mt-6">
         <CardHeader>

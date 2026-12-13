@@ -1,4 +1,15 @@
-import { and, asc, desc, eq, getTableName, gte, ilike, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  getTableName,
+  gte,
+  ilike,
+  isNotNull,
+  or,
+  sql,
+} from "drizzle-orm";
 import { db } from "@/lib/db";
 import { user as authUser } from "@/lib/db/schema/auth-schema";
 import { normalizeTag } from "@/lib/categories";
@@ -681,6 +692,80 @@ export async function getViewsOverTime(channelId: string, days = 30) {
     .orderBy(
       sql`date_trunc('day', ${videoViews.viewedAt} at time zone 'utc')::date`,
     );
+}
+
+export async function getVideoTrafficSources(videoId: string, days = 30) {
+  const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+
+  return db
+    .select({
+      source: videoViews.source,
+      views: sql<number>`count(*)::int`,
+    })
+    .from(videoViews)
+    .where(
+      and(eq(videoViews.videoId, videoId), gte(videoViews.viewedAt, since)),
+    )
+    .groupBy(videoViews.source)
+    .orderBy(desc(sql`count(*)`));
+}
+
+export async function getChannelTrafficSources(channelId: string, days = 30) {
+  const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+
+  return db
+    .select({
+      source: videoViews.source,
+      views: sql<number>`count(*)::int`,
+    })
+    .from(videoViews)
+    .innerJoin(videos, eq(videoViews.videoId, videos.id))
+    .where(
+      and(eq(videos.channelId, channelId), gte(videoViews.viewedAt, since)),
+    )
+    .groupBy(videoViews.source)
+    .orderBy(desc(sql`count(*)`));
+}
+
+export async function getVideoCampaigns(videoId: string, days = 30) {
+  const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+
+  return db
+    .select({
+      campaign: videoViews.utmSource,
+      views: sql<number>`count(*)::int`,
+    })
+    .from(videoViews)
+    .where(
+      and(
+        eq(videoViews.videoId, videoId),
+        gte(videoViews.viewedAt, since),
+        isNotNull(videoViews.utmSource),
+      ),
+    )
+    .groupBy(videoViews.utmSource)
+    .orderBy(desc(sql`count(*)`));
+}
+
+export async function getChannelCampaigns(channelId: string, days = 30) {
+  const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+
+  return db
+    .select({
+      campaign: videoViews.utmSource,
+      views: sql<number>`count(*)::int`,
+    })
+    .from(videoViews)
+    .innerJoin(videos, eq(videoViews.videoId, videos.id))
+    .where(
+      and(
+        eq(videos.channelId, channelId),
+        gte(videoViews.viewedAt, since),
+        isNotNull(videoViews.utmSource),
+      ),
+    )
+    .groupBy(videoViews.utmSource)
+    .orderBy(desc(sql`count(*)`));
 }
 
 export async function getChannelTotals(channelId: string, days?: number) {
