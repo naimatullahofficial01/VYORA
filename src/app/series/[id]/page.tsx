@@ -3,7 +3,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ListVideo } from "lucide-react";
 import { VideoCard } from "@/components/video-card";
-import { Card, CardContent } from "@/components/ui/card";
 import {
   Empty,
   EmptyDescription,
@@ -95,7 +94,7 @@ export default async function SeriesPage({
               <h2 className="mb-3 text-sm font-semibold tracking-tight">
                 {season === null ? "Episodes" : `Season ${season}`}
               </h2>
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
                 {rows.map((episode, index) => (
                   <div key={episode.id} className="space-y-2">
                     <VideoCard video={episode} />
@@ -112,13 +111,6 @@ export default async function SeriesPage({
         </div>
       )}
 
-      {series.description ? (
-        <Card className="mt-10">
-          <CardContent className="p-5 text-sm text-muted-foreground">
-            {series.description}
-          </CardContent>
-        </Card>
-      ) : null}
     </main>
   );
 }
