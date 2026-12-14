@@ -176,6 +176,24 @@ check("subscriber count is correct", (await countSubscribers(channel.id)) === 1)
 check("subscribed channel list", (await listSubscribedChannels(viewer.id)).length === 1);
 check("subscription feed includes the channel", (await listSubscriptionFeed(viewer.id)).length >= 1);
 check("subscription feed excludes unsubscribed", (await listSubscriptionFeed(owner.id)).length === 0);
+check(
+  "subscription feed search matches a title",
+  (await listSubscriptionFeed(viewer.id, 24, "neon")).some((row) => row.id === video.id),
+);
+check(
+  "subscription feed search matches a channel name",
+  (await listSubscriptionFeed(viewer.id, 24, "verify channel")).some(
+    (row) => row.id === video.id,
+  ),
+);
+check(
+  "subscription feed search excludes non-matches",
+  (await listSubscriptionFeed(viewer.id, 24, "zzz-no-match")).length === 0,
+);
+check(
+  "subscription feed search never reveals private videos",
+  (await listSubscriptionFeed(viewer.id, 24, "private draft")).length === 0,
+);
 
 await db.insert(videoReactions).values({
   videoId: video.id,

@@ -293,7 +293,20 @@ export async function listChannelLibraryVideos(
     .orderBy(...orderBy);
 }
 
-export async function listSubscriptionFeed(userId: string, limit = 24) {
+export async function listSubscriptionFeed(
+  userId: string,
+  limit = 24,
+  query?: string,
+) {
+  const filters = [eq(videos.visibility, "public"), eq(videos.status, "ready")];
+  const term = query?.trim();
+  if (term) {
+    const pattern = `%${term}%`;
+    filters.push(
+      or(ilike(videos.title, pattern), ilike(channels.name, pattern))!,
+    );
+  }
+
   return db
     .select(publicVideoSelect)
     .from(videos)
@@ -305,7 +318,7 @@ export async function listSubscriptionFeed(userId: string, limit = 24) {
         eq(subscriptions.subscriberId, userId),
       ),
     )
-    .where(and(eq(videos.visibility, "public"), eq(videos.status, "ready")))
+    .where(and(...filters))
     .orderBy(desc(videos.publishedAt))
     .limit(limit);
 }
