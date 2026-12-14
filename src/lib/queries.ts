@@ -40,6 +40,7 @@ const videosIdRef = sql.raw(`"${getTableName(videos)}"."id"`);
 const playlistsIdRef = sql.raw(`"${getTableName(playlists)}"."id"`);
 const seriesIdRef = sql.raw(`"${getTableName(series)}"."id"`);
 const channelsIdRef = sql.raw(`"${getTableName(channels)}"."id"`);
+const commentsIdRef = sql.raw(`"${getTableName(comments)}"."id"`);
 
 // Drizzle expands a JS array inside a `sql` template into a parenthesised tuple
 // of parameters, which Postgres rejects on the right side of `= any(...)`.
@@ -579,7 +580,7 @@ export async function countViews(videoId: string) {
 
 // ---------- comments ----------
 
-export type CommentSort = "newest" | "oldest";
+export type CommentSort = "newest" | "oldest" | "top";
 
 export const COMMENT_PAGE_SIZE = 20;
 
@@ -700,7 +701,12 @@ export async function listVideoCommentsPage(options: {
 }) {
   const limit = Math.min(Math.max(options.limit ?? COMMENT_PAGE_SIZE, 1), 100);
   const offset = Math.max(options.offset ?? 0, 0);
-  const sort: CommentSort = options.sort === "oldest" ? "oldest" : "newest";
+  const sort: CommentSort =
+    options.sort === "oldest"
+      ? "oldest"
+      : options.sort === "top"
+        ? "top"
+        : "newest";
 
   const visibility = commentVisibility(
     options.videoId,
@@ -715,10 +721,19 @@ export async function listVideoCommentsPage(options: {
     .where(visibility);
   const total = countRow?.count ?? 0;
 
+  const likeCountRef = sql.raw(
+    `(select count(*)::int from "${getTableName(commentLikes)}" cl where cl."comment_id" = "${getTableName(comments)}"."id")`,
+  );
+
   const rootRows = await db.query.comments.findMany({
     where: rootWhere,
     with: { author: true },
-    orderBy: sort === "oldest" ? [asc(comments.createdAt)] : [desc(comments.createdAt)],
+    orderBy:
+      sort === "oldest"
+        ? [asc(comments.createdAt)]
+        : sort === "top"
+          ? [desc(likeCountRef), desc(comments.createdAt)]
+          : [desc(comments.createdAt)],
     limit: limit + 1,
     offset,
   });

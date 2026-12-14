@@ -34,7 +34,9 @@ export async function GET(
   }
 
   const search = new URL(request.url).searchParams;
-  const sort = search.get("sort") === "oldest" ? "oldest" : "newest";
+  const sortParam = search.get("sort");
+  const sort: "newest" | "oldest" | "top" =
+    sortParam === "oldest" ? "oldest" : sortParam === "top" ? "top" : "newest";
   const limitParam = Number.parseInt(search.get("limit") ?? "", 10);
   const offsetParam = Number.parseInt(search.get("offset") ?? "", 10);
   const limit = Number.isFinite(limitParam) ? limitParam : COMMENT_PAGE_SIZE;

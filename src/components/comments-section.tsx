@@ -33,7 +33,7 @@ export type CommentDto = {
   };
 };
 
-export type CommentSort = "newest" | "oldest";
+export type CommentSort = "newest" | "oldest" | "top";
 
 export function CommentsSection({
   videoId,
@@ -241,6 +241,15 @@ export function CommentsSection({
           {total === 0 ? "Comments" : `${total} comment${total === 1 ? "" : "s"}`}
         </h2>
         <div className="flex items-center gap-1 rounded-md border p-0.5">
+          <Button
+            type="button"
+            variant={sort === "top" ? "secondary" : "ghost"}
+            size="sm"
+            onClick={() => void changeSort("top")}
+            disabled={reloading}
+          >
+            Top
+          </Button>
           <Button
             type="button"
             variant={sort === "newest" ? "secondary" : "ghost"}
