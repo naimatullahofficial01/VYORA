@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { Bookmark } from "lucide-react";
 import { VideoCard } from "@/components/video-card";
-import { RemoveSavedButton } from "@/components/remove-saved-button";
+import { SavedCardActions } from "@/components/saved-card-actions";
 import { Button } from "@/components/ui/button";
 import {
   Empty,
@@ -59,11 +59,18 @@ export default async function SavedPage() {
         </Empty>
       ) : (
         <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {videos.map((video) => (
+          {videos.map((video, index) => (
             <VideoCard
               key={video.id}
               video={{ ...video, progressPercent: progress.get(video.id) }}
-              action={<RemoveSavedButton videoId={video.id} title={video.title} />}
+              action={
+                <SavedCardActions
+                  videoId={video.id}
+                  title={video.title}
+                  canMoveUp={index > 0}
+                  canMoveDown={index < videos.length - 1}
+                />
+              }
             />
           ))}
         </div>

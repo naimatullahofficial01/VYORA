@@ -5,11 +5,12 @@ import { auth } from "@/lib/auth";
 import { RATE_LIMITS, rateLimit, rateLimitResponse } from "@/lib/rate-limit";
 import { db } from "@/lib/db";
 import { savedVideos, videos } from "@/lib/db/schema/app-schema";
-import { listSavedVideos } from "@/lib/queries";
+import { listSavedVideos, nextSavedPosition, reorderSavedVideo } from "@/lib/queries";
 
 const toggleSchema = z.object({
   videoId: z.string().trim().min(1),
   save: z.boolean().optional(),
+  direction: z.enum(["up", "down"]).optional(),
 });
 
 export async function GET(request: Request) {
@@ -49,6 +50,19 @@ export async function POST(request: Request) {
 
   const { videoId } = parsed.data;
 
+  if (parsed.data.direction) {
+    const result = await reorderSavedVideo(
+      session.user.id,
+      videoId,
+      parsed.data.direction,
+    );
+    if (!result.moved && result.reason === "missing") {
+      return NextResponse.json({ error: "Video is not saved." }, { status: 404 });
+    }
+    const rows = await listSavedVideos(session.user.id);
+    return NextResponse.json({ videos: rows, moved: result.moved });
+  }
+
   const video = await db.query.videos.findFirst({
     where: eq(videos.id, videoId),
     with: { channel: true },
@@ -73,6 +87,7 @@ export async function POST(request: Request) {
     await db.insert(savedVideos).values({
       userId: session.user.id,
       videoId,
+      position: await nextSavedPosition(session.user.id),
     });
   } else if (!shouldSave && existing) {
     await db

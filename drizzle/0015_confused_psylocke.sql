@@ -1,0 +1,1 @@
+ALTER TABLE "saved_videos" ADD COLUMN "position" integer DEFAULT 0 NOT NULL;

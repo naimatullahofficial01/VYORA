@@ -777,13 +777,65 @@ export async function listSavedVideos(userId: string) {
   return db
     .select({
       ...publicVideoSelect,
+      position: savedVideos.position,
       savedAt: savedVideos.createdAt,
     })
     .from(savedVideos)
     .innerJoin(videos, eq(savedVideos.videoId, videos.id))
     .innerJoin(channels, eq(videos.channelId, channels.id))
     .where(eq(savedVideos.userId, userId))
-    .orderBy(desc(savedVideos.createdAt));
+    .orderBy(asc(savedVideos.position), desc(savedVideos.createdAt));
+}
+
+/**
+ * New saves land at the top of Watch later, so they take a position just below
+ * the current minimum (or 0 when the list is empty).
+ */
+export async function nextSavedPosition(userId: string) {
+  const [row] = await db
+    .select({ position: sql<number | null>`min(${savedVideos.position})::int` })
+    .from(savedVideos)
+    .where(eq(savedVideos.userId, userId));
+  if (row?.position === null || row?.position === undefined) return 0;
+  return row.position - 1;
+}
+
+/**
+ * Moves a saved video one slot up or down, then rewrites every position in the
+ * resulting display order so the list stays fully deterministic.
+ */
+export async function reorderSavedVideo(
+  userId: string,
+  videoId: string,
+  direction: "up" | "down",
+) {
+  const rows = await db
+    .select({ videoId: savedVideos.videoId })
+    .from(savedVideos)
+    .where(eq(savedVideos.userId, userId))
+    .orderBy(asc(savedVideos.position), desc(savedVideos.createdAt));
+
+  const order = rows.map((row) => row.videoId);
+  const index = order.indexOf(videoId);
+  if (index === -1) return { moved: false as const, reason: "missing" as const };
+
+  const targetIndex = direction === "up" ? index - 1 : index + 1;
+  if (targetIndex < 0 || targetIndex >= order.length) {
+    return { moved: false as const, reason: "edge" as const };
+  }
+
+  [order[index], order[targetIndex]] = [order[targetIndex], order[index]];
+
+  await Promise.all(
+    order.map((id, position) =>
+      db
+        .update(savedVideos)
+        .set({ position })
+        .where(and(eq(savedVideos.userId, userId), eq(savedVideos.videoId, id))),
+    ),
+  );
+
+  return { moved: true as const };
 }
 
 // ---------- playlists ----------
