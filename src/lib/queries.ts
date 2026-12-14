@@ -332,7 +332,20 @@ export async function listContinueWatching(userId: string, limit = 12) {
     .limit(limit);
 }
 
-export async function listWatchHistory(userId: string, limit = 60) {
+export async function listWatchHistory(
+  userId: string,
+  limit = 60,
+  query?: string,
+) {
+  const filters = [eq(watchHistory.userId, userId)];
+  const term = query?.trim();
+  if (term) {
+    const pattern = `%${term}%`;
+    filters.push(
+      or(ilike(videos.title, pattern), ilike(channels.name, pattern))!,
+    );
+  }
+
   return db
     .select({
       ...publicVideoSelect,
@@ -343,7 +356,7 @@ export async function listWatchHistory(userId: string, limit = 60) {
     .from(watchHistory)
     .innerJoin(videos, eq(watchHistory.videoId, videos.id))
     .innerJoin(channels, eq(videos.channelId, channels.id))
-    .where(eq(watchHistory.userId, userId))
+    .where(and(...filters))
     .orderBy(desc(watchHistory.watchedAt))
     .limit(limit);
 }

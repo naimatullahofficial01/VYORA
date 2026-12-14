@@ -119,6 +119,24 @@ await seedHistory();
 // ---------- query helpers ----------
 const ownerIds = async () => (await listWatchHistory(owner.id)).map((entry) => entry.id);
 
+// ---------- search ----------
+const searchedSecond = await listWatchHistory(owner.id, 60, `Second ${token}`);
+check(
+  "history search matches a title",
+  searchedSecond.map((entry) => entry.id).join(",") === v2.id,
+  searchedSecond.map((entry) => entry.id),
+);
+const searchedChannel = await listWatchHistory(owner.id, 60, token);
+check(
+  "history search matches the channel name token",
+  searchedChannel.length === 3,
+  searchedChannel.length,
+);
+const searchedNone = await listWatchHistory(owner.id, 60, "no-such-history-token");
+check("history search excludes non-matches", searchedNone.length === 0, searchedNone.length);
+const searchedBlank = await listWatchHistory(owner.id, 60, "   ");
+check("blank history search returns everything", searchedBlank.length === 3, searchedBlank.length);
+
 check("history starts with three entries", (await ownerIds()).length === 3, await ownerIds());
 check(
   "history is ordered by recency",
