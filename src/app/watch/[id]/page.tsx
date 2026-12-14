@@ -160,6 +160,25 @@ export default async function WatchPage({
   const chapters =
     video.status === "ready" ? parseChapters(video.description) : [];
 
+  const playlistNext = activePlaylist?.next ?? null;
+  const nextVideo = playlistNext
+    ? {
+        id: playlistNext.id,
+        title: playlistNext.title,
+        thumbnailUrl: playlistNext.thumbnailUrl,
+        channelName: playlistNext.channelName,
+        href: playlistHref(playlistNext.id),
+      }
+    : related[0]
+      ? {
+          id: related[0].id,
+          title: related[0].title,
+          thumbnailUrl: related[0].thumbnailUrl,
+          channelName: related[0].channelName,
+          href: `/watch/${related[0].id}`,
+        }
+      : null;
+
   const initialComments: CommentDto[] = commentPage.comments.map((comment) => ({
     id: comment.id,
     videoId: comment.videoId,
@@ -189,6 +208,7 @@ export default async function WatchPage({
               initialPositionSeconds={historyEntry?.positionSeconds ?? 0}
               captions={captions}
               chapters={chapters}
+              nextVideo={nextVideo}
             />
           ) : (
             <div className="flex aspect-video w-full items-center justify-center rounded-xl border bg-muted text-sm text-muted-foreground">

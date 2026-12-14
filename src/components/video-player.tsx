@@ -44,6 +44,7 @@ export function VideoPlayer({
   onDuration,
   captions = [],
   onSeekReady,
+  onEnded,
 }: {
   src: string;
   poster?: string | null;
@@ -53,6 +54,7 @@ export function VideoPlayer({
   onDuration?: (seconds: number) => void;
   captions?: CaptionTrack[];
   onSeekReady?: (seek: (seconds: number) => void) => void;
+  onEnded?: () => void;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -396,7 +398,10 @@ export function VideoPlayer({
           }
         }}
         onCanPlay={() => setReady(true)}
-        onEnded={() => setPlaying(false)}
+        onEnded={() => {
+          setPlaying(false);
+          onEnded?.();
+        }}
       >
         {captions.map((caption, index) => (
           <track
