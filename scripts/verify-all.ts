@@ -37,6 +37,7 @@ const SCRIPTS = [
   "verify:progress",
   "verify:saved-order",
   "verify:shortcuts",
+  "verify:timestamp",
   "verify:trending",
   "verify:chapters",
   "verify:admin",

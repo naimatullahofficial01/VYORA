@@ -9,6 +9,8 @@ import {
   useState,
 } from "react";
 import {
+  Check,
+  Link2,
   Maximize,
   Minimize,
   Pause,
@@ -79,6 +81,7 @@ export function VideoPlayer({
   const [levels, setLevels] = useState<{ index: number; label: string }[]>([]);
   const [activeLevel, setActiveLevel] = useState(-1);
   const [activeCaption, setActiveCaption] = useState(-1);
+  const [copiedAt, setCopiedAt] = useState(false);
 
   const hasCaptions = captions.length > 0;
 
@@ -245,6 +248,19 @@ export function VideoPlayer({
       void container.requestFullscreen().catch(() => undefined);
     }
   }, []);
+
+  const copyTimestamp = useCallback(async () => {
+    if (!videoId) return;
+    const seconds = Math.max(0, Math.floor(videoRef.current?.currentTime ?? 0));
+    const url = `${window.location.origin}/watch/${videoId}?t=${seconds}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedAt(true);
+      window.setTimeout(() => setCopiedAt(false), 1800);
+    } catch {
+      // Clipboard can be blocked; fail silently.
+    }
+  }, [videoId]);
 
   const togglePip = useCallback(async () => {
     const video = videoRef.current;
@@ -659,6 +675,17 @@ export function VideoPlayer({
                   </div>
                 ) : null}
               </div>
+            ) : null}
+
+            {videoId ? (
+              <button
+                type="button"
+                onClick={copyTimestamp}
+                aria-label="Copy link at current time"
+                title="Copy link at current time"
+              >
+                {copiedAt ? <Check className="size-5" /> : <Link2 className="size-5" />}
+              </button>
             ) : null}
 
             <button type="button" onClick={togglePip} aria-label="Picture in picture">

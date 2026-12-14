@@ -18,7 +18,8 @@ import { WatchPlayer } from "@/components/watch-player";
 import { ViewTracker } from "@/components/view-tracker";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { videos } from "@/lib/db/schema/app-schema";import {
+import { videos } from "@/lib/db/schema/app-schema";
+import {
   countReactions,
   countViews,
   getViewerReaction,
@@ -33,6 +34,7 @@ import { videos } from "@/lib/db/schema/app-schema";import {
 } from "@/lib/queries";
 import { categoryLabel } from "@/lib/categories";
 import { parseChapters } from "@/lib/chapters";
+import { parseStartSeconds } from "@/lib/watch";
 import { getSiteUrl } from "@/lib/site-url";
 
 export async function generateMetadata({
@@ -86,10 +88,13 @@ export default async function WatchPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ list?: string }>;
+  searchParams: Promise<{ list?: string; t?: string }>;
 }) {
   const { id } = await params;
-  const { list: listParam } = await searchParams;
+  const { list: listParam, t: startParam } = await searchParams;
+
+  const parsedStart = parseStartSeconds(startParam);
+  const startAt = parsedStart;
 
   const video = await db.query.videos.findFirst({
     where: eq(videos.id, id),
@@ -208,7 +213,7 @@ export default async function WatchPage({
               poster={video.thumbnailUrl}
               videoId={video.id}
               trackProgress={Boolean(session)}
-              initialPositionSeconds={historyEntry?.positionSeconds ?? 0}
+              initialPositionSeconds={startAt ?? historyEntry?.positionSeconds ?? 0}
               captions={captions}
               chapters={chapters}
               nextVideo={nextVideo}
