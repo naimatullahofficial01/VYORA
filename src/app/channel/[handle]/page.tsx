@@ -70,10 +70,14 @@ export async function generateMetadata({
 
 export default async function ChannelPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ handle: string }>;
+  searchParams: Promise<{ tab?: string }>;
 }) {
   const { handle } = await params;
+  const { tab } = await searchParams;
+  const activeTab = tab === "about" ? "about" : "videos";
 
   const channel = await db.query.channels.findFirst({
     where: eq(channels.handle, handle),
@@ -144,6 +148,78 @@ export default async function ChannelPage({
         </div>
       </section>
 
+      <div className="mt-8 flex items-center gap-1 border-b">
+        <Link
+          href={`/channel/${channel.handle}`}
+          className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium transition-colors ${
+            activeTab === "videos"
+              ? "border-primary text-foreground"
+              : "border-transparent text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          Videos
+        </Link>
+        <Link
+          href={`/channel/${channel.handle}?tab=about`}
+          className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium transition-colors ${
+            activeTab === "about"
+              ? "border-primary text-foreground"
+              : "border-transparent text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          About
+        </Link>
+      </div>
+
+      {activeTab === "about" ? (
+        <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+          <div className="rounded-xl border bg-card p-5">
+            <h2 className="text-sm font-semibold tracking-tight">Description</h2>
+            {channel.description ? (
+              <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">
+                {channel.description}
+              </p>
+            ) : (
+              <p className="mt-2 text-sm text-muted-foreground">
+                This channel hasn&apos;t added a description yet.
+              </p>
+            )}
+          </div>
+          <div className="rounded-xl border bg-card p-5">
+            <h2 className="text-sm font-semibold tracking-tight">Details</h2>
+            <dl className="mt-3 space-y-3 text-sm">
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Subscribers</dt>
+                <dd className="font-medium tabular-nums">{subscriberCount}</dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Videos</dt>
+                <dd className="font-medium tabular-nums">{rows.length}</dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Joined</dt>
+                <dd className="font-medium">
+                  {channel.createdAt.toLocaleDateString(undefined, {
+                    year: "numeric",
+                    month: "short",
+                    day: "numeric",
+                  })}
+                </dd>
+              </div>
+            </dl>
+            <div className="mt-4 border-t pt-4">
+              <a
+                href={`/channel/${channel.handle}/feed.xml`}
+                className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+              >
+                <Rss className="size-4" />
+                Subscribe via RSS
+              </a>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <>
       <h2 className="mt-10 text-lg font-semibold tracking-tight">Videos</h2>
 
       {rows.length === 0 ? (
@@ -214,6 +290,8 @@ export default async function ChannelPage({
           </div>
         </>
       ) : null}
+        </>
+      )}
     </main>
   );
 }

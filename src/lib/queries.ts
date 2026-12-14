@@ -1443,3 +1443,60 @@ export async function listChannelFeedVideos(channelId: string, limit = 40) {
     .orderBy(desc(videos.publishedAt))
     .limit(limit);
 }
+
+export type SearchSuggestion = {
+  label: string;
+  kind: "video" | "channel";
+  handle?: string;
+};
+
+/**
+ * Lightweight autocomplete for the search box: video titles and channel names
+ * that match the query prefix/substring. Kept intentionally small so it can be
+ * called on every keystroke.
+ */
+export async function searchSuggestions(
+  query: string,
+  limit = 8,
+): Promise<SearchSuggestion[]> {
+  const trimmed = query.trim();
+  if (trimmed.length < 2) return [];
+  const term = `%${trimmed}%`;
+
+  const [videoRows, channelRows] = await Promise.all([
+    db
+      .select({ title: videos.title })
+      .from(videos)
+      .where(
+        and(
+          eq(videos.visibility, "public"),
+          eq(videos.status, "ready"),
+          ilike(videos.title, term),
+        ),
+      )
+      .orderBy(desc(videos.publishedAt))
+      .limit(limit),
+    db
+      .select({ name: channels.name, handle: channels.handle })
+      .from(channels)
+      .where(or(ilike(channels.name, term), ilike(channels.handle, term)))
+      .limit(4),
+  ]);
+
+  const suggestions: SearchSuggestion[] = [];
+  const seen = new Set<string>();
+  for (const row of channelRows) {
+    const key = row.name.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    suggestions.push({ label: row.name, kind: "channel", handle: row.handle });
+  }
+  for (const row of videoRows) {
+    const key = row.title.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    suggestions.push({ label: row.title, kind: "video" });
+  }
+
+  return suggestions.slice(0, limit);
+}

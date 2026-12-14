@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import { headers } from "next/headers";
 import { CommentsSection, type CommentDto } from "@/components/comments-section";
 import { EmbedButton } from "@/components/embed-button";
+import { ShareButton } from "@/components/share-button";
 import { WatchShortcuts } from "@/components/watch-shortcuts";
 import { ReactionButtons } from "@/components/reaction-buttons";
 import { SaveVideoButton } from "@/components/save-video-button";
@@ -285,6 +286,7 @@ export default async function WatchPage({
                 videoId={video.id}
                 signedIn={Boolean(session)}
               />
+              <ShareButton videoId={video.id} title={video.title} />
               <EmbedButton videoId={video.id} title={video.title} />
               <WatchShortcuts />
             </div>
