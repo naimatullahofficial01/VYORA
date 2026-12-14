@@ -108,6 +108,17 @@ check(
   order,
 );
 
+const searchSecond = await listSavedVideos(owner.id, "Second");
+check(
+  "saved search matches a title",
+  searchSecond.length === 1 && searchSecond[0]?.id === second,
+  searchSecond.map((row) => row.id),
+);
+const searchChannel = await listSavedVideos(owner.id, "Saved Order");
+check("saved search matches the channel name", searchChannel.length === 3, searchChannel.length);
+const searchNone = await listSavedVideos(owner.id, "no-such-saved-token");
+check("saved search excludes non-matches", searchNone.length === 0, searchNone.length);
+
 async function reorder(videoId: string, direction: "up" | "down") {
   const response = await savedPost(
     request("/api/saved", {

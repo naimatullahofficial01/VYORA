@@ -837,7 +837,16 @@ export async function isSaved(userId: string, videoId: string) {
   return Boolean(row);
 }
 
-export async function listSavedVideos(userId: string) {
+export async function listSavedVideos(userId: string, query?: string) {
+  const filters = [eq(savedVideos.userId, userId)];
+  const term = query?.trim();
+  if (term) {
+    const pattern = `%${term}%`;
+    filters.push(
+      or(ilike(videos.title, pattern), ilike(channels.name, pattern))!,
+    );
+  }
+
   return db
     .select({
       ...publicVideoSelect,
@@ -847,7 +856,7 @@ export async function listSavedVideos(userId: string) {
     .from(savedVideos)
     .innerJoin(videos, eq(savedVideos.videoId, videos.id))
     .innerJoin(channels, eq(videos.channelId, channels.id))
-    .where(eq(savedVideos.userId, userId))
+    .where(and(...filters))
     .orderBy(asc(savedVideos.position), desc(savedVideos.createdAt));
 }
 
