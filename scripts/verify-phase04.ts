@@ -241,6 +241,19 @@ check(
   oldestTimes,
 );
 
+const channelTitle = await listChannelVideos(channel.id, 60, "title");
+check(
+  "title sort returns the same visible set",
+  channelTitle.length === channelLatest.length,
+  [channelTitle.length, channelLatest.length],
+);
+const titles = channelTitle.map((row) => row.title.toLowerCase());
+check(
+  "title sort is ordered alphabetically",
+  titles.every((title, index) => index === 0 || titles[index - 1] <= title),
+  titles,
+);
+
 // ---------- trending ----------
 const trending = await listTrendingVideos(7, 24);
 check("trending returns public videos", trending.length >= 2, trending.length);

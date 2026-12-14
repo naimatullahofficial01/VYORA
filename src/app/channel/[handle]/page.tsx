@@ -80,7 +80,9 @@ export default async function ChannelPage({
   const { tab, sort: sortParam } = await searchParams;
   const activeTab = tab === "about" ? "about" : "videos";
   const sort: ChannelVideoSort =
-    sortParam === "popular" || sortParam === "oldest" ? sortParam : "latest";
+    sortParam === "popular" || sortParam === "oldest" || sortParam === "title"
+      ? sortParam
+      : "latest";
 
   const channel = await db.query.channels.findFirst({
     where: eq(channels.handle, handle),
@@ -231,6 +233,7 @@ export default async function ChannelPage({
               { value: "latest", label: "Latest" },
               { value: "popular", label: "Popular" },
               { value: "oldest", label: "Oldest" },
+              { value: "title", label: "A–Z" },
             ] as const
           ).map((option) => (
             <Link

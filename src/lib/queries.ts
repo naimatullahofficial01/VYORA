@@ -203,7 +203,7 @@ export async function listRelatedVideos(
     .limit(limit);
 }
 
-export type ChannelVideoSort = "latest" | "popular" | "oldest";
+export type ChannelVideoSort = "latest" | "popular" | "oldest" | "title";
 
 export async function listChannelVideos(
   channelId: string,
@@ -220,7 +220,9 @@ export async function listChannelVideos(
         ]
       : sort === "oldest"
         ? [asc(videos.publishedAt)]
-        : [desc(videos.publishedAt)];
+        : sort === "title"
+          ? [asc(videos.title)]
+          : [desc(videos.publishedAt)];
 
   return db
     .select(publicVideoSelect)
