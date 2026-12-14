@@ -8,6 +8,7 @@ import { Providers } from "@/components/providers";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { MobileNav } from "@/components/mobile-nav";
+import { CommandPalette } from "@/components/command-palette";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -69,6 +70,7 @@ export default function RootLayout({
               <SiteFooter />
             </div>
             <MobileNav />
+            <CommandPalette />
             <Toaster />
           </TooltipProvider>
         </Providers>

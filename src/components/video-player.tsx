@@ -45,6 +45,7 @@ export function VideoPlayer({
   captions = [],
   onSeekReady,
   onEnded,
+  chapters = [],
 }: {
   src: string;
   poster?: string | null;
@@ -55,6 +56,7 @@ export function VideoPlayer({
   captions?: CaptionTrack[];
   onSeekReady?: (seek: (seconds: number) => void) => void;
   onEnded?: () => void;
+  chapters?: { startSeconds: number }[];
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -474,6 +476,20 @@ export function VideoPlayer({
             className="absolute inset-y-0 left-0 rounded-full bg-brand-cyan"
             style={{ width: `${progressPercent}%` }}
           />
+          {duration > 0
+            ? chapters.map((chapter) => {
+                const left = (chapter.startSeconds / duration) * 100;
+                if (left <= 0 || left >= 100) return null;
+                return (
+                  <span
+                    key={chapter.startSeconds}
+                    aria-hidden
+                    className="pointer-events-none absolute top-1/2 h-2 w-0.5 -translate-y-1/2 rounded-full bg-white/70"
+                    style={{ left: `${left}%` }}
+                  />
+                );
+              })
+            : null}
           <input
             type="range"
             min={0}

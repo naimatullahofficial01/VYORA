@@ -84,6 +84,7 @@ export function WatchPlayer({
           trackProgress={trackProgress}
           initialPositionSeconds={initialPositionSeconds}
           captions={captions}
+          chapters={chapters}
           onSeekReady={registerSeek}
           onEnded={() => {
             setEnded(true);

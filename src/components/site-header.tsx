@@ -14,6 +14,7 @@ import {
 import { NotificationsBell } from "@/components/notifications-bell";
 import { MainNav } from "@/components/main-nav";
 import { SearchInput } from "@/components/search-input";
+import { CommandTrigger } from "@/components/command-trigger";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { auth } from "@/lib/auth";
 import { isPlatformAdmin } from "@/lib/platform";
@@ -45,6 +46,7 @@ export async function SiteHeader() {
 
         <div className="ml-auto flex items-center gap-2">
           <SearchInput />
+          <CommandTrigger />
           <ThemeToggle />
           <NotificationsBell signedIn={Boolean(session)} />
           <Button asChild size="sm" className="hidden gap-1.5 sm:inline-flex">
