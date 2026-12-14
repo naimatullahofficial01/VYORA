@@ -254,6 +254,35 @@ check(
   titles,
 );
 
+const channelSearch = await listChannelVideos(channel.id, 60, "latest", "lo-fi");
+check(
+  "channel search narrows to matching titles",
+  channelSearch.length === 1 && channelSearch[0]?.title === "Lo-fi beats to relax to",
+  channelSearch.map((row) => row.title),
+);
+const channelSearchNone = await listChannelVideos(
+  channel.id,
+  60,
+  "latest",
+  "no-such-title",
+);
+check(
+  "channel search excludes non-matches",
+  channelSearchNone.length === 0,
+  channelSearchNone.length,
+);
+const channelSearchPrivate = await listChannelVideos(
+  channel.id,
+  60,
+  "latest",
+  "Hidden",
+);
+check(
+  "channel search never reveals private videos",
+  channelSearchPrivate.length === 0,
+  channelSearchPrivate.map((row) => row.title),
+);
+
 // ---------- trending ----------
 const trending = await listTrendingVideos(7, 24);
 check("trending returns public videos", trending.length >= 2, trending.length);

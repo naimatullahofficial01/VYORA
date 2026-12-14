@@ -209,6 +209,7 @@ export async function listChannelVideos(
   channelId: string,
   limit = 50,
   sort: ChannelVideoSort = "latest",
+  query?: string,
 ) {
   const orderBy =
     sort === "popular"
@@ -224,11 +225,18 @@ export async function listChannelVideos(
           ? [asc(videos.title)]
           : [desc(videos.publishedAt)];
 
+  const filters = [
+    eq(videos.channelId, channelId),
+    eq(videos.visibility, "public"),
+  ];
+  const term = query?.trim();
+  if (term) filters.push(ilike(videos.title, `%${term}%`));
+
   return db
     .select(publicVideoSelect)
     .from(videos)
     .innerJoin(channels, eq(videos.channelId, channels.id))
-    .where(and(eq(videos.channelId, channelId), eq(videos.visibility, "public")))
+    .where(and(...filters))
     .orderBy(...orderBy)
     .limit(limit);
 }

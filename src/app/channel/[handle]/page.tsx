@@ -25,6 +25,18 @@ import {
 } from "@/lib/queries";
 import { getSiteUrl } from "@/lib/site-url";
 
+function channelVideosHref(
+  handle: string,
+  sort: ChannelVideoSort,
+  query: string,
+) {
+  const params = new URLSearchParams();
+  if (sort !== "latest") params.set("sort", sort);
+  if (query) params.set("q", query);
+  const qs = params.toString();
+  return `/channel/${handle}${qs ? `?${qs}` : ""}`;
+}
+
 export async function generateMetadata({
   params,
 }: {
@@ -74,15 +86,16 @@ export default async function ChannelPage({
   searchParams,
 }: {
   params: Promise<{ handle: string }>;
-  searchParams: Promise<{ tab?: string; sort?: string }>;
+  searchParams: Promise<{ tab?: string; sort?: string; q?: string }>;
 }) {
   const { handle } = await params;
-  const { tab, sort: sortParam } = await searchParams;
+  const { tab, sort: sortParam, q: queryParam } = await searchParams;
   const activeTab = tab === "about" ? "about" : "videos";
   const sort: ChannelVideoSort =
     sortParam === "popular" || sortParam === "oldest" || sortParam === "title"
       ? sortParam
       : "latest";
+  const query = (queryParam ?? "").trim().slice(0, 100);
 
   const channel = await db.query.channels.findFirst({
     where: eq(channels.handle, handle),
@@ -93,7 +106,7 @@ export default async function ChannelPage({
   const isOwner = session?.user.id === channel.userId;
   const [rows, subscriberCount, subscribed, playlists, seriesRows] =
     await Promise.all([
-      listChannelVideos(channel.id, 60, sort),
+      listChannelVideos(channel.id, 60, sort, query),
       countSubscribers(channel.id),
       session ? isSubscribed(session.user.id, channel.id) : Promise.resolve(false),
       listPublicChannelPlaylists(channel.id),
@@ -238,9 +251,7 @@ export default async function ChannelPage({
           ).map((option) => (
             <Link
               key={option.value}
-              href={`/channel/${channel.handle}${
-                option.value === "latest" ? "" : `?sort=${option.value}`
-              }`}
+              href={channelVideosHref(channel.handle, option.value, query)}
               className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
                 sort === option.value
                   ? "bg-primary text-primary-foreground"
@@ -253,17 +264,55 @@ export default async function ChannelPage({
         </div>
       </div>
 
+      <form
+        action={`/channel/${channel.handle}`}
+        className="mt-4 flex flex-wrap items-center gap-2"
+      >
+        {sort !== "latest" ? (
+          <input type="hidden" name="sort" value={sort} />
+        ) : null}
+        <input
+          type="search"
+          name="q"
+          defaultValue={query}
+          placeholder="Search this channel"
+          className="h-9 w-full max-w-xs rounded-md border bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        />
+        <button
+          type="submit"
+          className="h-9 rounded-md border px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+        >
+          Search
+        </button>
+        {query ? (
+          <Link
+            href={channelVideosHref(channel.handle, sort, "")}
+            className="text-sm text-muted-foreground underline-offset-4 hover:underline"
+          >
+            Clear
+          </Link>
+        ) : null}
+      </form>
+
+      {query && rows.length > 0 ? (
+        <p className="mt-3 text-sm text-muted-foreground">
+          {rows.length} result{rows.length === 1 ? "" : "s"} for “{query}”
+        </p>
+      ) : null}
+
       {rows.length === 0 ? (
         <Empty className="mt-6 border border-dashed">
           <EmptyHeader>
             <EmptyMedia variant="icon">
               <Users className="size-6" />
             </EmptyMedia>
-            <EmptyTitle>No public videos</EmptyTitle>
+            <EmptyTitle>{query ? "No matching videos" : "No public videos"}</EmptyTitle>
             <EmptyDescription>
-              {isOwner
-                ? "Publish a video to see it listed here."
-                : "This channel has not published any videos yet."}
+              {query
+                ? `Nothing on this channel matches “${query}”. Try a different search.`
+                : isOwner
+                  ? "Publish a video to see it listed here."
+                  : "This channel has not published any videos yet."}
             </EmptyDescription>
           </EmptyHeader>
         </Empty>
