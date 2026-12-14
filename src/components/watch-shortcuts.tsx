@@ -18,10 +18,14 @@ const SHORTCUTS: { keys: string[]; label: string }[] = [
   { keys: ["K"], label: "Play or pause" },
   { keys: ["←"], label: "Back 5 seconds" },
   { keys: ["→"], label: "Forward 5 seconds" },
+  { keys: ["J"], label: "Back 10 seconds" },
+  { keys: ["L"], label: "Forward 10 seconds" },
   { keys: ["↑"], label: "Volume up" },
   { keys: ["↓"], label: "Volume down" },
   { keys: ["M"], label: "Mute or unmute" },
   { keys: ["F"], label: "Fullscreen" },
+  { keys: ["C"], label: "Toggle captions" },
+  { keys: ["0", "–", "9"], label: "Jump to a percentage" },
   { keys: ["?"], label: "Show these shortcuts" },
 ];
 

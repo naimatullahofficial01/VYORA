@@ -26,6 +26,10 @@ const GROUPS = [
       { href: "/studio", label: "Studio" },
     ],
   },
+  {
+    title: "Help",
+    links: [{ href: "/shortcuts", label: "Keyboard shortcuts" }],
+  },
 ];
 
 export function SiteFooter() {

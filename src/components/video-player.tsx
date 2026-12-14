@@ -331,6 +331,16 @@ export function VideoPlayer({
           event.preventDefault();
           seekBy(-5);
           break;
+        case "l":
+        case "L":
+          event.preventDefault();
+          seekBy(10);
+          break;
+        case "j":
+        case "J":
+          event.preventDefault();
+          seekBy(-10);
+          break;
         case "ArrowUp":
           event.preventDefault();
           changeVolume(volume + 0.1);
@@ -347,15 +357,37 @@ export function VideoPlayer({
         case "F":
           toggleFullscreen();
           break;
-        default:
+        case "c":
+        case "C":
+          if (hasCaptions) {
+            event.preventDefault();
+            changeCaption(activeCaption === -1 ? 0 : -1);
+          } else {
+            return;
+          }
+          break;
+        default: {
+          if (/^[0-9]$/.test(event.key)) {
+            const video = videoRef.current;
+            if (video && Number.isFinite(video.duration)) {
+              event.preventDefault();
+              seekTo((Number(event.key) / 10) * video.duration);
+              break;
+            }
+          }
           return;
+        }
       }
       revealControls();
     },
     [
+      activeCaption,
+      changeCaption,
       changeVolume,
+      hasCaptions,
       revealControls,
       seekBy,
+      seekTo,
       toggleFullscreen,
       toggleMute,
       togglePlay,
