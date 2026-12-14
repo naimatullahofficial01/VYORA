@@ -33,14 +33,20 @@ function formatTotal(seconds: number) {
   return minutes > 0 ? `${hours} hr ${minutes} min` : `${hours} hr`;
 }
 
-export default async function PlaylistsPage() {
+export default async function PlaylistsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string }>;
+}) {
+  const { q: queryParam } = await searchParams;
+  const query = (queryParam ?? "").trim().slice(0, 100);
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) {
     redirect("/auth/sign-in?redirectTo=/playlists");
   }
 
   const channel = await getOrCreateChannel(session.user.id, session.user.name);
-  const playlists = await listChannelPlaylists(channel.id);
+  const playlists = await listChannelPlaylists(channel.id, undefined, query);
 
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-8">
@@ -54,20 +60,60 @@ export default async function PlaylistsPage() {
         <PlaylistCreateDialog />
       </div>
 
+      <form action="/playlists" className="mt-4 flex flex-wrap items-center gap-2">
+        <input
+          type="search"
+          name="q"
+          defaultValue={query}
+          placeholder="Search playlists"
+          className="h-9 w-full max-w-xs rounded-md border bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        />
+        <button
+          type="submit"
+          className="h-9 rounded-md border px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+        >
+          Search
+        </button>
+        {query ? (
+          <Link
+            href="/playlists"
+            className="text-sm text-muted-foreground underline-offset-4 hover:underline"
+          >
+            Clear
+          </Link>
+        ) : null}
+      </form>
+
+      {query && playlists.length > 0 ? (
+        <p className="mt-3 text-sm text-muted-foreground">
+          {playlists.length} result{playlists.length === 1 ? "" : "s"} for “{query}”
+        </p>
+      ) : null}
+
       {playlists.length === 0 ? (
         <Empty className="mt-8 border border-dashed">
           <EmptyHeader>
             <EmptyMedia variant="icon">
               <PlaySquare className="size-6" />
             </EmptyMedia>
-            <EmptyTitle>No playlists yet</EmptyTitle>
+            <EmptyTitle>{query ? "No matching playlists" : "No playlists yet"}</EmptyTitle>
             <EmptyDescription>
-              Create a playlist to group videos and watch them in order.
+              {query
+                ? `No playlist matches “${query}”. Try a different search.`
+                : "Create a playlist to group videos and watch them in order."}
             </EmptyDescription>
           </EmptyHeader>
-          <EmptyContent>
-            <PlaylistCreateDialog />
-          </EmptyContent>
+          {query ? (
+            <EmptyContent>
+              <Button asChild size="sm" variant="outline">
+                <Link href="/playlists">Clear search</Link>
+              </Button>
+            </EmptyContent>
+          ) : (
+            <EmptyContent>
+              <PlaylistCreateDialog />
+            </EmptyContent>
+          )}
         </Empty>
       ) : (
         <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">

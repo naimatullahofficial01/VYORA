@@ -190,6 +190,30 @@ const publicRow = channelPlaylists.find((p) => p.id === publicPlaylist.id);
 check("channel listing includes the playlist", Boolean(publicRow), channelPlaylists.map((p) => p.title));
 check("channel listing sums the video durations", publicRow?.totalDurationSeconds === 600, publicRow?.totalDurationSeconds);
 
+const searchedPlaylists = await listChannelPlaylists(channel.id, undefined, "Public");
+check(
+  "playlist search matches a title",
+  searchedPlaylists.length === 1 && searchedPlaylists[0]?.id === publicPlaylist.id,
+  searchedPlaylists.map((p) => p.title),
+);
+const searchedPlaylistsNone = await listChannelPlaylists(
+  channel.id,
+  undefined,
+  "no-such-playlist-token",
+);
+check(
+  "playlist search excludes non-matches",
+  searchedPlaylistsNone.length === 0,
+  searchedPlaylistsNone.length,
+);
+const searchedPlaylistsPrivate = await listChannelPlaylists(channel.id, undefined, "Private");
+check(
+  "playlist search still respects the channel scope",
+  searchedPlaylistsPrivate.length === 1 &&
+    searchedPlaylistsPrivate[0]?.id === privatePlaylist.id,
+  searchedPlaylistsPrivate.map((p) => p.title),
+);
+
 const playlistItems = await listPlaylistVideos(publicPlaylist.id);
 check("playlist items expose durations", playlistItems.every((item) => typeof item.durationSeconds === "number"), playlistItems.map((item) => item.durationSeconds));
 check(

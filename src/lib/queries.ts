@@ -926,7 +926,20 @@ export async function reorderSavedVideo(
 
 // ---------- playlists ----------
 
-export async function listChannelPlaylists(channelId: string, videoId?: string) {
+export async function listChannelPlaylists(
+  channelId: string,
+  videoId?: string,
+  query?: string,
+) {
+  const filters = [eq(playlists.channelId, channelId)];
+  const term = query?.trim();
+  if (term) {
+    const pattern = `%${term}%`;
+    filters.push(
+      or(ilike(playlists.title, pattern), ilike(playlists.description, pattern))!,
+    );
+  }
+
   const rows = await db
     .select({
       id: playlists.id,
@@ -960,7 +973,7 @@ export async function listChannelPlaylists(channelId: string, videoId?: string) 
         : sql<boolean>`false`,
     })
     .from(playlists)
-    .where(eq(playlists.channelId, channelId))
+    .where(and(...filters))
     .orderBy(desc(playlists.updatedAt));
 
   return rows;
