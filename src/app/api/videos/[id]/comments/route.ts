@@ -151,6 +151,8 @@ export async function POST(
       body: created.body,
       createdAt: created.createdAt,
       updatedAt: created.updatedAt,
+      likeCount: 0,
+      viewerLiked: false,
       author: {
         id: session.user.id,
         name: session.user.name,

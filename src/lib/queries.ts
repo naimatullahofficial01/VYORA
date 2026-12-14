@@ -17,6 +17,7 @@ import { user as authUser } from "@/lib/db/schema/auth-schema";
 import { normalizeTag } from "@/lib/categories";
 import {
   channels,
+  commentLikes,
   comments,
   playlistVideos,
   playlists,
@@ -533,6 +534,8 @@ export type CommentRow = {
   body: string;
   status: "published" | "held" | "removed";
   reportedCount: number;
+  likeCount: number;
+  viewerLiked: boolean;
   createdAt: Date;
   updatedAt: Date;
   author: { id: string; name: string; image: string | null };
@@ -552,17 +555,23 @@ function commentVisibility(videoId: string, viewerId: string | null, isOwner: bo
   );
 }
 
-function toCommentRow(row: {
-  id: string;
-  videoId: string;
-  parentId: string | null;
-  body: string;
-  status: "published" | "held" | "removed";
-  reportedCount: number;
-  createdAt: Date;
-  updatedAt: Date;
-  author: { id: string; name: string; image: string | null };
-}): CommentRow {
+function toCommentRow(
+  row: {
+    id: string;
+    videoId: string;
+    parentId: string | null;
+    body: string;
+    status: "published" | "held" | "removed";
+    reportedCount: number;
+    createdAt: Date;
+    updatedAt: Date;
+    author: { id: string; name: string; image: string | null };
+  },
+  engagement: { likeCount: number; viewerLiked: boolean } = {
+    likeCount: 0,
+    viewerLiked: false,
+  },
+): CommentRow {
   return {
     id: row.id,
     videoId: row.videoId,
@@ -570,6 +579,8 @@ function toCommentRow(row: {
     body: row.body,
     status: row.status,
     reportedCount: row.reportedCount,
+    likeCount: engagement.likeCount,
+    viewerLiked: engagement.viewerLiked,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     author: {
@@ -578,6 +589,44 @@ function toCommentRow(row: {
       image: row.author.image,
     },
   };
+}
+
+async function commentEngagement(commentIds: string[], viewerId: string | null) {
+  if (commentIds.length === 0) {
+    return new Map<string, { likeCount: number; viewerLiked: boolean }>();
+  }
+  const counts = await db
+    .select({
+      commentId: commentLikes.commentId,
+      count: sql<number>`count(*)::int`,
+    })
+    .from(commentLikes)
+    .where(inArray(commentLikes.commentId, commentIds))
+    .groupBy(commentLikes.commentId);
+
+  const viewerLiked = new Set<string>();
+  if (viewerId) {
+    const liked = await db
+      .select({ commentId: commentLikes.commentId })
+      .from(commentLikes)
+      .where(
+        and(
+          inArray(commentLikes.commentId, commentIds),
+          eq(commentLikes.userId, viewerId),
+        ),
+      );
+    for (const row of liked) viewerLiked.add(row.commentId);
+  }
+
+  const map = new Map<string, { likeCount: number; viewerLiked: boolean }>();
+  for (const id of commentIds) {
+    map.set(id, { likeCount: 0, viewerLiked: viewerLiked.has(id) });
+  }
+  for (const row of counts) {
+    const existing = map.get(row.commentId);
+    if (existing) existing.likeCount = row.count;
+  }
+  return map;
 }
 
 /**
@@ -631,8 +680,14 @@ export async function listVideoCommentsPage(options: {
         })
       : [];
 
+  const allRows = [...pageRoots, ...replyRows];
+  const engagement = await commentEngagement(
+    allRows.map((row) => row.id),
+    options.viewerId,
+  );
+
   return {
-    comments: [...pageRoots, ...replyRows].map(toCommentRow),
+    comments: allRows.map((row) => toCommentRow(row, engagement.get(row.id))),
     total,
     hasMore,
     nextOffset: offset + pageRoots.length,

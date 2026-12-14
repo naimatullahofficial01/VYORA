@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { formatDistanceToNow } from "date-fns";
-import { Flag, Loader2, MessageSquare, Send, Trash2 } from "lucide-react";
+import { Flag, Loader2, MessageSquare, Send, ThumbsUp, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -22,6 +22,8 @@ export type CommentDto = {
   body: string;
   status?: "published" | "held" | "removed";
   reportedCount?: number;
+  likeCount?: number;
+  viewerLiked?: boolean;
   createdAt: string;
   updatedAt: string;
   author: {
@@ -181,6 +183,57 @@ export function CommentsSection({
     }
   }
 
+  async function toggleLike(comment: CommentDto) {
+    if (!signedIn) {
+      toast.error("Sign in to like comments.");
+      return;
+    }
+    const wasLiked = Boolean(comment.viewerLiked);
+    setComments((current) =>
+      current.map((item) =>
+        item.id === comment.id
+          ? {
+              ...item,
+              viewerLiked: !wasLiked,
+              likeCount: Math.max(0, (item.likeCount ?? 0) + (wasLiked ? -1 : 1)),
+            }
+          : item,
+      ),
+    );
+    try {
+      const response = await fetch(`/api/comments/${comment.id}/like`, {
+        method: wasLiked ? "DELETE" : "POST",
+      });
+      const payload = (await response.json().catch(() => ({}))) as {
+        error?: string;
+        likeCount?: number;
+      };
+      if (!response.ok) {
+        throw new Error(payload.error ?? "Could not update your like.");
+      }
+      if (typeof payload.likeCount === "number") {
+        setComments((current) =>
+          current.map((item) =>
+            item.id === comment.id ? { ...item, likeCount: payload.likeCount } : item,
+          ),
+        );
+      }
+    } catch (error) {
+      setComments((current) =>
+        current.map((item) =>
+          item.id === comment.id
+            ? {
+                ...item,
+                viewerLiked: wasLiked,
+                likeCount: Math.max(0, (item.likeCount ?? 0) + (wasLiked ? 1 : -1)),
+              }
+            : item,
+        ),
+      );
+      toast.error(error instanceof Error ? error.message : "Something went wrong.");
+    }
+  }
+
   return (
     <section className="mt-8">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -263,6 +316,7 @@ export function CommentsSection({
                 onReply={setReplyTo}
                 onDelete={remove}
                 onReport={report}
+                onLike={toggleLike}
               />
               {repliesOf(comment.id).length > 0 ? (
                 <ul className="mt-4 space-y-4 border-l pl-4">
@@ -275,6 +329,7 @@ export function CommentsSection({
                         onReply={setReplyTo}
                         onDelete={remove}
                         onReport={report}
+                        onLike={toggleLike}
                       />
                     </li>
                   ))}
@@ -316,6 +371,7 @@ function CommentItem({
   onReply,
   onDelete,
   onReport,
+  onLike,
 }: {
   comment: CommentDto;
   signedIn: boolean;
@@ -323,6 +379,7 @@ function CommentItem({
   onReply: (comment: CommentDto) => void;
   onDelete: (comment: CommentDto) => void;
   onReport: (comment: CommentDto) => void;
+  onLike: (comment: CommentDto) => void;
 }) {
   return (
     <div className="flex gap-3">
@@ -346,6 +403,22 @@ function CommentItem({
         </div>
         <p className="mt-1 whitespace-pre-wrap text-sm">{comment.body}</p>
         <div className="mt-1 flex items-center gap-3">
+          <button
+            type="button"
+            className={
+              comment.viewerLiked
+                ? "inline-flex items-center gap-1 text-xs font-medium text-primary"
+                : "inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+            }
+            onClick={() => onLike(comment)}
+            aria-pressed={Boolean(comment.viewerLiked)}
+          >
+            <ThumbsUp
+              className="size-3"
+              fill={comment.viewerLiked ? "currentColor" : "none"}
+            />
+            {comment.likeCount && comment.likeCount > 0 ? comment.likeCount : "Like"}
+          </button>
           <button
             type="button"
             className="text-xs text-muted-foreground hover:text-foreground"

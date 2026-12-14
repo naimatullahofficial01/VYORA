@@ -31,6 +31,7 @@
     "verify:notifications": "bun run scripts/verify-notifications.ts",
     "verify:export": "bun run scripts/verify-export.ts",
     "verify:comments": "bun run scripts/verify-comments.ts",
+    "verify:comment-likes": "bun run scripts/verify-comment-likes.ts",
     "verify:feeds": "bun run scripts/verify-feeds.ts",
     "verify:seo": "bun run scripts/verify-seo.ts",
     "verify:search": "bun run scripts/verify-search.ts",
