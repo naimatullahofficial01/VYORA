@@ -2,7 +2,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { notificationPreferences } from "@/lib/db/schema/app-schema";
 
-export type NotificationKind = "new_video" | "comment" | "reply";
+export type NotificationKind = "new_video" | "comment" | "reply" | "comment_like";
 
 export type NotificationPreferences = {
   newVideo: boolean;
@@ -20,6 +20,7 @@ const KIND_COLUMN = {
   new_video: notificationPreferences.newVideo,
   comment: notificationPreferences.comments,
   reply: notificationPreferences.replies,
+  comment_like: notificationPreferences.comments,
 } as const;
 
 /**

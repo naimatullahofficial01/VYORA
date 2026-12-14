@@ -43,6 +43,7 @@ export const notificationKind = pgEnum("notification_kind", [
   "new_video",
   "comment",
   "reply",
+  "comment_like",
 ]);
 
 export const videoCaptionKind = pgEnum("caption_kind", ["manual", "auto"]);
@@ -359,6 +360,9 @@ export const notifications = pgTable(
     body: text("body").notNull().default(""),
     href: text("href").notNull(),
     actorName: text("actor_name"),
+    sourceCommentId: text("source_comment_id").references(() => comments.id, {
+      onDelete: "cascade",
+    }),
     readAt: timestamp("read_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
@@ -368,6 +372,10 @@ export const notifications = pgTable(
     index("notifications_user_id_idx").on(table.userId),
     index("notifications_user_created_idx").on(table.userId, table.createdAt),
     index("notifications_user_read_idx").on(table.userId, table.readAt),
+    uniqueIndex("notifications_user_source_comment_unique").on(
+      table.userId,
+      table.sourceCommentId,
+    ),
   ],
 );
 

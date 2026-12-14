@@ -17,7 +17,7 @@ import { Spinner } from "@/components/ui/spinner";
 
 type NotificationDto = {
   id: string;
-  kind: "new_video" | "comment" | "reply";
+  kind: "new_video" | "comment" | "reply" | "comment_like";
   title: string;
   body: string;
   href: string;

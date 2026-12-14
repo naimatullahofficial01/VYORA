@@ -3,13 +3,13 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Bell, BellRing, Check, MessageSquare, Reply } from "lucide-react";
+import { Bell, BellRing, Check, MessageSquare, Reply, ThumbsUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 
 export type NotificationItem = {
   id: string;
-  kind: "new_video" | "comment" | "reply";
+  kind: "new_video" | "comment" | "reply" | "comment_like";
   title: string;
   body: string;
   href: string;
@@ -22,6 +22,7 @@ const ICONS = {
   new_video: BellRing,
   comment: MessageSquare,
   reply: Reply,
+  comment_like: ThumbsUp,
 } as const;
 
 export function NotificationList({ items }: { items: NotificationItem[] }) {
@@ -69,7 +70,7 @@ export function NotificationList({ items }: { items: NotificationItem[] }) {
           </EmptyMedia>
           <EmptyTitle>No notifications</EmptyTitle>
           <EmptyDescription>
-            New videos, comments and replies from channels you follow will appear here.
+            New videos, comments, replies and likes from channels you follow will appear here.
           </EmptyDescription>
         </EmptyHeader>
       </Empty>

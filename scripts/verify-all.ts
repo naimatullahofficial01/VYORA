@@ -28,6 +28,7 @@ const SCRIPTS = [
   "verify:export",
   "verify:comments",
   "verify:comment-likes",
+  "verify:comment-like-notify",
   "verify:feeds",
   "verify:seo",
   "verify:search",

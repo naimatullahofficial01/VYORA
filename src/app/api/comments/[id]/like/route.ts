@@ -2,7 +2,12 @@ import { and, eq, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { commentLikes, comments } from "@/lib/db/schema/app-schema";
+import {
+  commentLikes,
+  comments,
+  notifications,
+} from "@/lib/db/schema/app-schema";
+import { canNotifyUser } from "@/lib/notification-preferences";
 
 async function loadComment(id: string) {
   return db.query.comments.findFirst({ where: eq(comments.id, id) });
@@ -31,10 +36,30 @@ export async function POST(
     return NextResponse.json({ error: "Comment not found." }, { status: 404 });
   }
 
-  await db
+  const inserted = await db
     .insert(commentLikes)
     .values({ commentId: id, userId: session.user.id })
-    .onConflictDoNothing();
+    .onConflictDoNothing()
+    .returning({ id: commentLikes.id });
+
+  if (
+    inserted.length > 0 &&
+    comment.authorId !== session.user.id &&
+    (await canNotifyUser(comment.authorId, "comment_like"))
+  ) {
+    await db
+      .insert(notifications)
+      .values({
+        userId: comment.authorId,
+        kind: "comment_like",
+        title: `${session.user.name} liked your comment`,
+        body: comment.body.slice(0, 140),
+        href: `/watch/${comment.videoId}`,
+        actorName: session.user.name,
+        sourceCommentId: id,
+      })
+      .onConflictDoNothing();
+  }
 
   return NextResponse.json({ liked: true, likeCount: await likeCount(id) });
 }
@@ -53,5 +78,12 @@ export async function DELETE(
     .delete(commentLikes)
     .where(and(eq(commentLikes.commentId, id), eq(commentLikes.userId, session.user.id)));
 
-  return NextResponse.json({ liked: false, likeCount: await likeCount(id) });
+  const remaining = await likeCount(id);
+  if (remaining === 0) {
+    await db
+      .delete(notifications)
+      .where(eq(notifications.sourceCommentId, id));
+  }
+
+  return NextResponse.json({ liked: false, likeCount: remaining });
 }
