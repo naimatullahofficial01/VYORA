@@ -7,6 +7,7 @@ import { headers } from "next/headers";
 import { CommentsSection, type CommentDto } from "@/components/comments-section";
 import { EmbedButton } from "@/components/embed-button";
 import { ShareButton } from "@/components/share-button";
+import { TheaterToggle, WatchGrid } from "@/components/watch-grid";
 import { WatchShortcuts } from "@/components/watch-shortcuts";
 import { ReactionButtons } from "@/components/reaction-buttons";
 import { SaveVideoButton } from "@/components/save-video-button";
@@ -197,9 +198,10 @@ export default async function WatchPage({
   }));
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-4 py-8">
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="min-w-0">
+    <main className="w-full px-4 py-8">
+      <WatchGrid
+        main={
+          <>
           {video.status === "ready" && video.playbackUrl ? (
             <WatchPlayer
               src={video.playbackUrl}
@@ -287,6 +289,7 @@ export default async function WatchPage({
                 signedIn={Boolean(session)}
               />
               <ShareButton videoId={video.id} title={video.title} />
+              <TheaterToggle />
               <EmbedButton videoId={video.id} title={video.title} />
               <WatchShortcuts />
             </div>
@@ -427,9 +430,10 @@ export default async function WatchPage({
             signedIn={Boolean(session)}
             signedInUserId={session?.user.id ?? null}
           />
-        </div>
-
-        <aside className="min-w-0">
+        </>
+        }
+        aside={
+          <>
           {activePlaylist ? (
             <div className="overflow-hidden rounded-xl border bg-card">
               <div className="border-b px-4 py-3">
@@ -515,8 +519,9 @@ export default async function WatchPage({
               )}
             </>
           )}
-        </aside>
-      </div>
+          </>
+        }
+      />
     </main>
   );
 }

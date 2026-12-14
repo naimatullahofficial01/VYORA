@@ -28,6 +28,7 @@ export function WatchPlayer({
   captions,
   chapters,
   nextVideo,
+  ambient = true,
 }: {
   src: string;
   poster?: string | null;
@@ -37,6 +38,7 @@ export function WatchPlayer({
   captions: CaptionTrack[];
   chapters: Chapter[];
   nextVideo?: NextVideo | null;
+  ambient?: boolean;
 }) {
   const router = useRouter();
   const seekRef = useRef<((seconds: number) => void) | null>(null);
@@ -60,7 +62,21 @@ export function WatchPlayer({
 
   return (
     <div>
-      <div className="relative overflow-hidden rounded-xl border bg-black">
+      <div className="relative">
+        {ambient && poster ? (
+          <div
+            aria-hidden
+            className="pointer-events-none absolute -inset-6 -z-10 overflow-hidden rounded-[2rem] opacity-60 blur-3xl saturate-150"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={poster}
+              alt=""
+              className="size-full scale-110 object-cover"
+            />
+          </div>
+        ) : null}
+        <div className="relative overflow-hidden rounded-xl border bg-black">
         <VideoPlayer
           src={src}
           poster={poster}
@@ -126,6 +142,7 @@ export function WatchPlayer({
             </div>
           </div>
         ) : null}
+        </div>
       </div>
 
       {chapters.length > 0 ? (
