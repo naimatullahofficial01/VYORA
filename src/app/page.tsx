@@ -22,6 +22,7 @@ import {
   listPublicVideos,
   listShorts,
   listSubscriptionFeed,
+  listViewerProgress,
 } from "@/lib/queries";
 
 const PAGE_SIZE = 24;
@@ -53,6 +54,12 @@ export default async function HomePage({
     ]);
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const progress = session
+    ? await listViewerProgress(session.user.id, [
+        ...latest.map((video) => video.id),
+        ...subscribed.map((video) => video.id),
+      ])
+    : new Map<string, number>();
   const flatChip =
     "inline-flex items-center rounded-full border px-3 py-1 text-sm transition-colors";
   const activeChip = "border-transparent bg-foreground text-background";
@@ -215,7 +222,7 @@ export default async function HomePage({
           </div>
           <div className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {subscribed.map((video) => (
-              <VideoCard key={video.id} video={video} />
+              <VideoCard key={video.id} video={{ ...video, progressPercent: progress.get(video.id) }} />
             ))}
           </div>
         </section>
@@ -301,7 +308,7 @@ export default async function HomePage({
         <>
           <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {gridVideos.map((video) => (
-              <VideoCard key={video.id} video={video} />
+              <VideoCard key={video.id} video={{ ...video, progressPercent: progress.get(video.id) }} />
             ))}
           </div>
 

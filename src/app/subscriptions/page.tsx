@@ -14,7 +14,7 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { auth } from "@/lib/auth";
-import { listSubscriptionFeed, listSubscribedChannels } from "@/lib/queries";
+import { listSubscriptionFeed, listSubscribedChannels, listViewerProgress } from "@/lib/queries";
 
 export const metadata: Metadata = {
   title: "Subscriptions",
@@ -30,6 +30,10 @@ export default async function SubscriptionsPage() {
     listSubscribedChannels(session.user.id),
     listSubscriptionFeed(session.user.id),
   ]);
+  const progress = await listViewerProgress(
+    session.user.id,
+    videos.map((video) => video.id),
+  );
 
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-8">
@@ -70,7 +74,7 @@ export default async function SubscriptionsPage() {
       ) : (
         <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {videos.map((video) => (
-            <VideoCard key={video.id} video={video} />
+            <VideoCard key={video.id} video={{ ...video, progressPercent: progress.get(video.id) }} />
           ))}
         </div>
       )}

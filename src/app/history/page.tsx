@@ -76,6 +76,15 @@ export default async function HistoryPage() {
                 channelName: entry.channelName,
                 channelHandle: entry.channelHandle,
                 viewCount: entry.viewCount,
+                progressPercent:
+                  !entry.completed && entry.positionSeconds && entry.durationSeconds
+                    ? Math.min(
+                        100,
+                        Math.round(
+                          (entry.positionSeconds / entry.durationSeconds) * 100,
+                        ),
+                      )
+                    : undefined,
               }}
               action={
                 <RemoveHistoryEntryButton videoId={entry.id} title={entry.title} />

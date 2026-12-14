@@ -12,6 +12,7 @@ export type VideoCardData = {
   channelName: string;
   channelHandle: string;
   viewCount?: number;
+  progressPercent?: number;
 };
 
 function formatViews(count: number) {
@@ -86,6 +87,14 @@ export function VideoCard({
             <span className="absolute bottom-2 right-2 rounded-md bg-black/80 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-white backdrop-blur-sm">
               {formatDuration(video.durationSeconds)}
             </span>
+          ) : null}
+          {typeof video.progressPercent === "number" && video.progressPercent > 0 ? (
+            <div className="absolute inset-x-0 bottom-0 h-1 bg-black/50">
+              <div
+                className="h-full bg-brand-cyan"
+                style={{ width: `${Math.min(100, video.progressPercent)}%` }}
+              />
+            </div>
           ) : null}
         </div>
       </Link>

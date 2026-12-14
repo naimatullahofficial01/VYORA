@@ -335,6 +335,36 @@ export async function listWatchHistory(userId: string, limit = 60) {
     .limit(limit);
 }
 
+/**
+ * Returns a map of video id -> resume percentage for the given viewer. Only
+ * videos that were started but not finished contribute, so a card can render a
+ * progress bar without an extra query per item.
+ */
+export async function listViewerProgress(userId: string, videoIds: string[]) {
+  if (videoIds.length === 0) return new Map<string, number>();
+
+  const rows = await db
+    .select({
+      videoId: watchHistory.videoId,
+      positionSeconds: watchHistory.positionSeconds,
+      completed: watchHistory.completed,
+      durationSeconds: videos.durationSeconds,
+    })
+    .from(watchHistory)
+    .innerJoin(videos, eq(watchHistory.videoId, videos.id))
+    .where(
+      and(eq(watchHistory.userId, userId), inArray(watchHistory.videoId, videoIds)),
+    );
+
+  const map = new Map<string, number>();
+  for (const row of rows) {
+    if (row.completed || !row.positionSeconds || !row.durationSeconds) continue;
+    const percent = Math.min(100, Math.round((row.positionSeconds / row.durationSeconds) * 100));
+    if (percent > 0 && percent < 95) map.set(row.videoId, percent);
+  }
+  return map;
+}
+
 export async function removeWatchHistoryEntry(userId: string, videoId: string) {
   const deleted = await db
     .delete(watchHistory)

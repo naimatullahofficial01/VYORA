@@ -14,7 +14,7 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { auth } from "@/lib/auth";
-import { listSavedVideos } from "@/lib/queries";
+import { listSavedVideos, listViewerProgress } from "@/lib/queries";
 
 export const metadata: Metadata = {
   title: "Watch later",
@@ -27,6 +27,10 @@ export default async function SavedPage() {
   }
 
   const videos = await listSavedVideos(session.user.id);
+  const progress = await listViewerProgress(
+    session.user.id,
+    videos.map((video) => video.id),
+  );
 
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-8">
@@ -55,7 +59,7 @@ export default async function SavedPage() {
       ) : (
         <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {videos.map((video) => (
-            <VideoCard key={video.id} video={video} />
+            <VideoCard key={video.id} video={{ ...video, progressPercent: progress.get(video.id) }} />
           ))}
         </div>
       )}
