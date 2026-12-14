@@ -15,6 +15,7 @@ import {
 import { db } from "@/lib/db";
 import { user as authUser } from "@/lib/db/schema/auth-schema";
 import { normalizeTag } from "@/lib/categories";
+import { shuffleFrom } from "@/lib/playlist-shuffle";
 import {
   channels,
   commentLikes,
@@ -929,11 +930,18 @@ export async function listPlaylistVideos(playlistId: string) {
  * prev/next navigation on the watch page. Returns null when the video is not
  * part of the playlist. Visibility is enforced by the caller.
  */
-export async function getPlaylistContext(playlistId: string, videoId: string) {
+export async function getPlaylistContext(
+  playlistId: string,
+  videoId: string,
+  options: { shuffle?: boolean } = {},
+) {
   const playlist = await getPlaylist(playlistId);
   if (!playlist) return null;
 
-  const items = await listPlaylistVideos(playlistId);
+  const ordered = await listPlaylistVideos(playlistId);
+  const items = options.shuffle
+    ? shuffleFrom(ordered, playlistId)
+    : ordered;
   const index = items.findIndex((item) => item.id === videoId);
   if (index === -1) return null;
 

@@ -42,6 +42,7 @@
     "verify:saved-order": "bun run scripts/verify-saved-order.ts",
     "verify:shortcuts": "bun run scripts/verify-shortcuts.ts",
     "verify:timestamp": "bun run scripts/verify-timestamp.ts",
+    "verify:shuffle": "bun run scripts/verify-shuffle.ts",
     "verify:trending": "bun run scripts/verify-trending.ts",
     "verify:chapters": "bun run scripts/verify-chapters.ts",
     "verify:admin": "bun run scripts/verify-admin.ts",

@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { headers } from "next/headers";
+import { Shuffle } from "lucide-react";
 import { CommentsSection, type CommentDto } from "@/components/comments-section";
 import { EmbedButton } from "@/components/embed-button";
 import { ShareButton } from "@/components/share-button";
@@ -88,13 +89,14 @@ export default async function WatchPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ list?: string; t?: string }>;
+  searchParams: Promise<{ list?: string; t?: string; shuffle?: string }>;
 }) {
   const { id } = await params;
-  const { list: listParam, t: startParam } = await searchParams;
+  const { list: listParam, t: startParam, shuffle: shuffleParam } = await searchParams;
 
   const parsedStart = parseStartSeconds(startParam);
   const startAt = parsedStart;
+  const shuffle = shuffleParam === "1" || shuffleParam === "true";
 
   const video = await db.query.videos.findFirst({
     where: eq(videos.id, id),
@@ -142,7 +144,9 @@ export default async function WatchPage({
   const seriesContext = await getSeriesContext(video.id);
 
   const [playlistContext, appearsIn] = await Promise.all([
-    listParam ? getPlaylistContext(listParam, video.id) : Promise.resolve(null),
+    listParam
+      ? getPlaylistContext(listParam, video.id, { shuffle })
+      : Promise.resolve(null),
     video.visibility === "public"
       ? listPublicPlaylistsContaining(video.id)
       : Promise.resolve([]),
@@ -154,7 +158,7 @@ export default async function WatchPage({
       : null;
   const playlistHref = (videoId: string) =>
     activePlaylist
-      ? `/watch/${videoId}?list=${activePlaylist.playlist.id}`
+      ? `/watch/${videoId}?list=${activePlaylist.playlist.id}${shuffle ? "&shuffle=1" : ""}`
       : `/watch/${videoId}`;
 
   const captionRows = await listVideoCaptions(video.id);
@@ -364,7 +368,21 @@ export default async function WatchPage({
               </Link>
               <p className="mt-1 text-xs text-muted-foreground">
                 Video {activePlaylist.index + 1} of {activePlaylist.items.length}
+                {shuffle ? " · Shuffled" : ""}
               </p>
+              <div className="mt-2">
+                <Link
+                  href={
+                    shuffle
+                      ? `/watch/${video.id}?list=${activePlaylist.playlist.id}`
+                      : `/watch/${video.id}?list=${activePlaylist.playlist.id}&shuffle=1`
+                  }
+                  className="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors hover:bg-accent"
+                >
+                  <Shuffle className="size-3.5" />
+                  {shuffle ? "Shuffle on" : "Shuffle"}
+                </Link>
+              </div>
               <div className="mt-3 flex flex-wrap gap-2">
                 {activePlaylist.previous ? (
                   <Link

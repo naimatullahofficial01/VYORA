@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
-import { ChevronLeft, ListVideo, Play } from "lucide-react";
+import { ChevronLeft, ListVideo, Play, Shuffle } from "lucide-react";
 import { PlaylistEditor } from "@/components/playlist-editor";
 import { VideoCard, formatDuration } from "@/components/video-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { shuffleFrom } from "@/lib/playlist-shuffle";
 import { auth } from "@/lib/auth";
 import { getPlaylist, listPlaylistVideos } from "@/lib/queries";
 
@@ -57,6 +58,7 @@ export default async function PlaylistDetailPage({
   );
   const totalLabel = formatTotalDuration(totalDuration);
   const firstVideo = items[0];
+  const shuffledFirst = items.length > 1 ? shuffleFrom(items, id)[0] : firstVideo;
 
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-8">
@@ -91,12 +93,22 @@ export default async function PlaylistDetailPage({
             </p>
           ) : null}
           {firstVideo && !isOwner ? (
-            <Button asChild size="sm" className="mt-4 gap-2">
-              <Link href={`/watch/${firstVideo.id}?list=${playlist.id}`}>
-                <Play className="size-4" fill="currentColor" />
-                Play all
-              </Link>
-            </Button>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Button asChild size="sm" className="gap-2">
+                <Link href={`/watch/${firstVideo.id}?list=${playlist.id}`}>
+                  <Play className="size-4" fill="currentColor" />
+                  Play all
+                </Link>
+              </Button>
+              {items.length > 1 && shuffledFirst ? (
+                <Button asChild size="sm" variant="outline" className="gap-2">
+                  <Link href={`/watch/${shuffledFirst.id}?list=${playlist.id}&shuffle=1`}>
+                    <Shuffle className="size-4" />
+                    Shuffle
+                  </Link>
+                </Button>
+              ) : null}
+            </div>
           ) : null}
         </div>
       </div>

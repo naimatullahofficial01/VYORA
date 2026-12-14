@@ -30,7 +30,7 @@ let failures = 0;
 function check(label: string, condition: boolean, detail?: unknown) {
   if (!condition) failures += 1;
   console.log(
-    `${condition ? "PASS" : "SI_SECRET_PASSWORD_P04A9XQF"} ${label}${condition ? "" : ` -> ${JSON.stringify(detail)}`}`,
+    `${condition ? "PASS" : "FAIL"} ${label}${condition ? "" : ` -> ${JSON.stringify(detail)}`}`,
   );
 }
 
