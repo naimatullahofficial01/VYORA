@@ -54,6 +54,21 @@ export function NotificationsBell({ signedIn }: { signedIn: boolean }) {
 
   const unread = (items ?? []).filter((item) => !item.readAt).length;
 
+  async function markRead(id: string) {
+    setItems((current) =>
+      (current ?? []).map((item) =>
+        item.id === id && !item.readAt
+          ? { ...item, readAt: new Date().toISOString() }
+          : item,
+      ),
+    );
+    await fetch("/api/notifications", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ id }),
+    }).catch(() => undefined);
+  }
+
   async function markAllRead() {
     setItems((current) =>
       (current ?? []).map((item) => ({
@@ -107,8 +122,17 @@ export function NotificationsBell({ signedIn }: { signedIn: boolean }) {
           ) : (
             items.map((item) => (
               <DropdownMenuItem key={item.id} asChild className="items-start">
-                <Link href={item.href} className="flex flex-col gap-0.5">
-                  <span className="text-sm font-medium">{item.title}</span>
+                <Link
+                  href={item.href}
+                  className="flex flex-col gap-0.5"
+                  onClick={() => markRead(item.id)}
+                >
+                  <span className="flex items-center gap-2 text-sm font-medium">
+                    {item.title}
+                    {!item.readAt ? (
+                      <span className="size-1.5 shrink-0 rounded-full bg-brand-cyan" />
+                    ) : null}
+                  </span>
                   {item.body ? (
                     <span className="line-clamp-2 text-xs text-muted-foreground">
                       {item.body}
@@ -120,6 +144,14 @@ export function NotificationsBell({ signedIn }: { signedIn: boolean }) {
           )}
         </ScrollArea>
         <DropdownMenuSeparator className="my-0" />
+        <DropdownMenuItem asChild>
+          <Link
+            href="/notifications"
+            className="justify-center text-xs font-medium"
+          >
+            View all notifications
+          </Link>
+        </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <Link
             href="/settings/notifications"

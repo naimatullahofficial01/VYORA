@@ -39,6 +39,7 @@ const SCRIPTS = [
   "verify:shortcuts",
   "verify:timestamp",
   "verify:shuffle",
+  "verify:notification-center",
   "verify:trending",
   "verify:chapters",
   "verify:admin",

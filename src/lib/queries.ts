@@ -20,6 +20,7 @@ import {
   channels,
   commentLikes,
   comments,
+  notifications,
   playlistVideos,
   playlists,
   savedVideos,
@@ -364,6 +365,30 @@ export async function listViewerProgress(userId: string, videoIds: string[]) {
     if (percent > 0 && percent < 95) map.set(row.videoId, percent);
   }
   return map;
+}
+
+export async function listNotifications(
+  userId: string,
+  options: { unreadOnly?: boolean; limit?: number } = {},
+) {
+  const conditions = [eq(notifications.userId, userId)];
+  if (options.unreadOnly) conditions.push(isNull(notifications.readAt));
+  return db
+    .select()
+    .from(notifications)
+    .where(and(...conditions))
+    .orderBy(desc(notifications.createdAt))
+    .limit(options.limit ?? 50);
+}
+
+export async function countUnreadNotifications(userId: string) {
+  const [row] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(notifications)
+    .where(
+      and(eq(notifications.userId, userId), isNull(notifications.readAt)),
+    );
+  return row?.count ?? 0;
 }
 
 export async function removeWatchHistoryEntry(userId: string, videoId: string) {
