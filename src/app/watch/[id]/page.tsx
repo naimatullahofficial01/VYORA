@@ -430,17 +430,90 @@ export default async function WatchPage({
         </div>
 
         <aside className="min-w-0">
-          <h2 className="text-sm font-semibold tracking-tight">Related videos</h2>
-          {related.length === 0 ? (
-            <p className="mt-3 text-sm text-muted-foreground">
-              No related videos yet.
-            </p>
-          ) : (
-            <div className="mt-3 space-y-1">
-              {related.map((row) => (
-                <VideoListItem key={row.id} video={row} />
-              ))}
+          {activePlaylist ? (
+            <div className="overflow-hidden rounded-xl border bg-card">
+              <div className="border-b px-4 py-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm font-semibold tracking-tight">
+                    {activePlaylist.playlist.title}
+                  </p>
+                  <span className="text-xs text-muted-foreground">
+                    {activePlaylist.index + 1}/{activePlaylist.items.length}
+                  </span>
+                </div>
+                <Link
+                  href={`/playlists/${activePlaylist.playlist.id}`}
+                  className="mt-0.5 inline-block text-xs text-muted-foreground hover:text-foreground hover:underline"
+                >
+                  View playlist
+                </Link>
+              </div>
+              <ol className="max-h-[32rem] overflow-y-auto p-1.5">
+                {activePlaylist.items.map((item, index) => {
+                  const current = index === activePlaylist.index;
+                  return (
+                    <li key={item.id}>
+                      <Link
+                        href={playlistHref(item.id)}
+                        aria-current={current ? "true" : undefined}
+                        className={`flex gap-2.5 rounded-md p-1.5 transition-colors ${
+                          current ? "bg-primary/10" : "hover:bg-accent/60"
+                        }`}
+                      >
+                        <span className="w-4 shrink-0 pt-1 text-center text-[11px] tabular-nums text-muted-foreground">
+                          {current ? (
+                            <span className="text-primary">▶</span>
+                          ) : (
+                            index + 1
+                          )}
+                        </span>
+                        <div className="relative aspect-video w-24 shrink-0 overflow-hidden rounded bg-muted">
+                          {item.thumbnailUrl ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={item.thumbnailUrl}
+                              alt={item.title}
+                              className="size-full object-cover"
+                            />
+                          ) : (
+                            <div className="brand-gradient size-full opacity-80" />
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1 py-0.5">
+                          <p
+                            className={`line-clamp-2 text-xs font-medium leading-snug ${
+                              current ? "text-primary" : ""
+                            }`}
+                          >
+                            {item.title}
+                          </p>
+                          <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+                            {item.channelName}
+                          </p>
+                        </div>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ol>
             </div>
+          ) : (
+            <>
+              <h2 className="text-sm font-semibold tracking-tight">
+                Related videos
+              </h2>
+              {related.length === 0 ? (
+                <p className="mt-3 text-sm text-muted-foreground">
+                  No related videos yet.
+                </p>
+              ) : (
+                <div className="mt-3 space-y-1">
+                  {related.map((row) => (
+                    <VideoListItem key={row.id} video={row} />
+                  ))}
+                </div>
+              )}
+            </>
           )}
         </aside>
       </div>

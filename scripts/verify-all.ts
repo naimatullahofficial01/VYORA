@@ -36,6 +36,7 @@ const SCRIPTS = [
   "verify:trending",
   "verify:chapters",
   "verify:admin",
+  "verify:suggest",
 ];
 
 type Result = { name: string; ok: boolean; code: number; tail: string };

@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import Script from "next/script";
 import "./globals.css";
@@ -25,11 +25,30 @@ export const metadata: Metadata = {
     template: "%s · VYORA",
   },
   description: "Stream, share and discover videos on VYORA.",
+  applicationName: "VYORA",
+  appleWebApp: {
+    capable: true,
+    title: "VYORA",
+    statusBarStyle: "black-translucent",
+  },
+  icons: {
+    icon: "/favicon.ico",
+    apple: "/brand/vyora-icon-192.png",
+  },
   alternates: {
     types: {
       "application/rss+xml": "/feed.xml",
     },
   },
+};
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#0b0b0f" },
+  ],
+  width: "device-width",
+  initialScale: 1,
 };
 
 export default function RootLayout({

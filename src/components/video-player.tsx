@@ -263,6 +263,11 @@ export function VideoPlayer({
     if (!video) return;
     video.playbackRate = value;
     setSpeed(value);
+    try {
+      window.localStorage.setItem("vyora:playback-rate", String(value));
+    } catch {
+      // ignore storage failures
+    }
   }, []);
 
   const changeLevel = useCallback((index: number) => {
@@ -270,6 +275,20 @@ export function VideoPlayer({
     if (!hls) return;
     hls.currentLevel = index;
     setActiveLevel(index);
+  }, []);
+
+  // Restore the viewer's saved playback speed on the first load.
+  useEffect(() => {
+    try {
+      const stored = Number(window.localStorage.getItem("vyora:playback-rate"));
+      if (stored && stored > 0 && stored <= 2) {
+        const video = videoRef.current;
+        if (video) video.playbackRate = stored;
+        setSpeed(stored);
+      }
+    } catch {
+      // ignore storage failures
+    }
   }, []);
 
   const changeCaption = useCallback((index: number) => {
@@ -396,6 +415,7 @@ export function VideoPlayer({
             restored.current = true;
             event.currentTarget.currentTime = initialPositionSeconds;
           }
+          if (speed !== 1) event.currentTarget.playbackRate = speed;
         }}
         onCanPlay={() => setReady(true)}
         onEnded={() => {
