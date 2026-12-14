@@ -272,6 +272,31 @@ export const commentReports = pgTable(
   ],
 );
 
+export const commentLikes = pgTable(
+  "comment_likes",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    commentId: text("comment_id")
+      .notNull()
+      .references(() => comments.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => authUser.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("comment_likes_comment_user_unique").on(
+      table.commentId,
+      table.userId,
+    ),
+    index("comment_likes_comment_id_idx").on(table.commentId),
+  ],
+);
+
 export const videoReactions = pgTable(
   "video_reactions",
   {
@@ -565,6 +590,18 @@ export const commentsRelations = relations(comments, ({ one, many }) => ({
   }),
   replies: many(comments, { relationName: "commentReplies" }),
   reports: many(commentReports),
+  likes: many(commentLikes),
+}));
+
+export const commentLikesRelations = relations(commentLikes, ({ one }) => ({
+  comment: one(comments, {
+    fields: [commentLikes.commentId],
+    references: [comments.id],
+  }),
+  user: one(authUser, {
+    fields: [commentLikes.userId],
+    references: [authUser.id],
+  }),
 }));
 
 export const videoReactionsRelations = relations(videoReactions, ({ one }) => ({
@@ -652,6 +689,7 @@ export type VideoAsset = typeof videoAssets.$inferSelect;
 export type NewVideoAsset = typeof videoAssets.$inferInsert;
 export type Subscription = typeof subscriptions.$inferSelect;
 export type Comment = typeof comments.$inferSelect;
+export type CommentLike = typeof commentLikes.$inferSelect;
 export type VideoReaction = typeof videoReactions.$inferSelect;
 export type WatchHistoryEntry = typeof watchHistory.$inferSelect;
 export type Notification = typeof notifications.$inferSelect;
