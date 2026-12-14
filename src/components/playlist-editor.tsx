@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronsDown, ChevronsUp, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
@@ -85,6 +85,20 @@ export function PlaylistEditor({
     setBusyId(videoId);
     try {
       await patch({ reorderVideoId: videoId, direction });
+      router.refresh();
+    } catch (moveError) {
+      toast.error(
+        moveError instanceof Error ? moveError.message : "Could not reorder the video.",
+      );
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function moveToEdge(videoId: string, edge: "top" | "bottom") {
+    setBusyId(videoId);
+    try {
+      await patch({ moveToEdgeVideoId: videoId, edge });
       router.refresh();
     } catch (moveError) {
       toast.error(
@@ -190,6 +204,17 @@ export function PlaylistEditor({
                     type="button"
                     variant="ghost"
                     size="icon"
+                    aria-label="Move to top"
+                    title="Move to top"
+                    disabled={index === 0 || busyId === item.id}
+                    onClick={() => moveToEdge(item.id, "top")}
+                  >
+                    <ChevronsUp className="size-4" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
                     aria-label="Move up"
                     disabled={index === 0 || busyId === item.id}
                     onClick={() => move(item.id, "up")}
@@ -205,6 +230,17 @@ export function PlaylistEditor({
                     onClick={() => move(item.id, "down")}
                   >
                     <ArrowDown className="size-4" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Move to bottom"
+                    title="Move to bottom"
+                    disabled={index === items.length - 1 || busyId === item.id}
+                    onClick={() => moveToEdge(item.id, "bottom")}
+                  >
+                    <ChevronsDown className="size-4" />
                   </Button>
                   <Button
                     type="button"

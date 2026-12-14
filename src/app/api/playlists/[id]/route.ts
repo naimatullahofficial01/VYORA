@@ -8,6 +8,7 @@ import {
   getPlaylist,
   isVideoInPlaylist,
   listPlaylistVideos,
+  movePlaylistVideo,
   nextPlaylistPosition,
 } from "@/lib/queries";
 
@@ -19,6 +20,8 @@ const updateSchema = z.object({
   removeVideoId: z.string().trim().min(1).optional(),
   reorderVideoId: z.string().trim().min(1).optional(),
   direction: z.enum(["up", "down"]).optional(),
+  moveToEdgeVideoId: z.string().trim().min(1).optional(),
+  edge: z.enum(["top", "bottom"]).optional(),
 });
 
 export async function GET(
@@ -67,7 +70,7 @@ export async function PATCH(
     );
   }
 
-  const { addVideoId, removeVideoId, reorderVideoId, direction, ...fields } = parsed.data;
+  const { addVideoId, removeVideoId, reorderVideoId, direction, moveToEdgeVideoId, edge, ...fields } = parsed.data;
 
   if (Object.keys(fields).length > 0) {
     await db
@@ -139,6 +142,16 @@ export async function PATCH(
       .update(playlistVideos)
       .set({ position: neighbor.position })
       .where(eq(playlistVideos.id, current.playlistVideoId));
+  }
+
+  if (moveToEdgeVideoId && edge) {
+    const result = await movePlaylistVideo(id, moveToEdgeVideoId, edge);
+    if (!result.moved) {
+      return NextResponse.json(
+        { error: "Video is not in this playlist." },
+        { status: 404 },
+      );
+    }
   }
 
   await db

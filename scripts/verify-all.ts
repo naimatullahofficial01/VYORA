@@ -34,6 +34,7 @@ const SCRIPTS = [
   "verify:search",
   "verify:library",
   "verify:playlist-context",
+  "verify:playlist-edge",
   "verify:history",
   "verify:progress",
   "verify:saved-order",

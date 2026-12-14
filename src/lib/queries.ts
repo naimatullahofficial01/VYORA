@@ -1045,6 +1045,47 @@ export async function nextPlaylistPosition(playlistId: string) {
   return (row?.position ?? -1) + 1;
 }
 
+/**
+ * Moves a playlist video to the top or bottom and rewrites every position in
+ * the resulting order, so long playlists can be rearranged without dozens of
+ * single-step moves.
+ */
+export async function movePlaylistVideo(
+  playlistId: string,
+  videoId: string,
+  target: "top" | "bottom",
+) {
+  const rows = await db
+    .select({ id: playlistVideos.id, videoId: playlistVideos.videoId })
+    .from(playlistVideos)
+    .where(eq(playlistVideos.playlistId, playlistId))
+    .orderBy(asc(playlistVideos.position), asc(playlistVideos.addedAt));
+
+  const index = rows.findIndex((row) => row.videoId === videoId);
+  if (index === -1) return { moved: false as const, reason: "missing" as const };
+
+  const order = rows.map((row) => row.videoId);
+  order.splice(index, 1);
+  if (target === "top") order.unshift(videoId);
+  else order.push(videoId);
+
+  await Promise.all(
+    order.map((id, position) =>
+      db
+        .update(playlistVideos)
+        .set({ position })
+        .where(
+          and(
+            eq(playlistVideos.playlistId, playlistId),
+            eq(playlistVideos.videoId, id),
+          ),
+        ),
+    ),
+  );
+
+  return { moved: true as const };
+}
+
 // ---------- captions ----------
 
 export async function listVideoCaptions(videoId: string) {
