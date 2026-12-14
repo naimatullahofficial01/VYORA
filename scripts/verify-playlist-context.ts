@@ -18,6 +18,7 @@ import {
 import {
   getPlaylistContext,
   listChannelPlaylists,
+  listPlaylistVideos,
   listPublicPlaylistsContaining,
 } from "@/lib/queries";
 
@@ -188,6 +189,14 @@ const channelPlaylists = await listChannelPlaylists(channel.id);
 const publicRow = channelPlaylists.find((p) => p.id === publicPlaylist.id);
 check("channel listing includes the playlist", Boolean(publicRow), channelPlaylists.map((p) => p.title));
 check("channel listing sums the video durations", publicRow?.totalDurationSeconds === 600, publicRow?.totalDurationSeconds);
+
+const playlistItems = await listPlaylistVideos(publicPlaylist.id);
+check("playlist items expose durations", playlistItems.every((item) => typeof item.durationSeconds === "number"), playlistItems.map((item) => item.durationSeconds));
+check(
+  "playlist item durations add up",
+  playlistItems.reduce((sum, item) => sum + (item.durationSeconds ?? 0), 0) === 600,
+  playlistItems.map((item) => item.durationSeconds),
+);
 
 // ---------- cleanup ----------
 for (const c of [channel, otherChannel]) {

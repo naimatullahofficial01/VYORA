@@ -2,13 +2,24 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
-import { ChevronLeft, ListVideo } from "lucide-react";
+import { ChevronLeft, ListVideo, Play } from "lucide-react";
 import { PlaylistEditor } from "@/components/playlist-editor";
-import { VideoCard } from "@/components/video-card";
+import { VideoCard, formatDuration } from "@/components/video-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { auth } from "@/lib/auth";
 import { getPlaylist, listPlaylistVideos } from "@/lib/queries";
+
+function formatTotalDuration(totalSeconds: number) {
+  if (totalSeconds <= 0) return null;
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  if (hours > 0) {
+    return `${hours} hr ${minutes > 0 ? `${minutes} min` : ""}`.trim();
+  }
+  if (minutes > 0) return `${minutes} min`;
+  return formatDuration(totalSeconds);
+}
 
 export async function generateMetadata({
   params,
@@ -40,6 +51,12 @@ export default async function PlaylistDetailPage({
   if (playlist.visibility !== "public" && !isOwner) notFound();
 
   const items = await listPlaylistVideos(id);
+  const totalDuration = items.reduce(
+    (sum, item) => sum + (item.durationSeconds ?? 0),
+    0,
+  );
+  const totalLabel = formatTotalDuration(totalDuration);
+  const firstVideo = items[0];
 
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-8">
@@ -59,6 +76,7 @@ export default async function PlaylistDetailPage({
             </Badge>
             <span className="text-sm text-muted-foreground">
               {items.length} {items.length === 1 ? "video" : "videos"}
+              {totalLabel ? ` · ${totalLabel}` : ""}
             </span>
             <Link
               href={`/channel/${playlist.channel.handle}`}
@@ -71,6 +89,14 @@ export default async function PlaylistDetailPage({
             <p className="mt-3 max-w-2xl whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">
               {playlist.description}
             </p>
+          ) : null}
+          {firstVideo && !isOwner ? (
+            <Button asChild size="sm" className="mt-4 gap-2">
+              <Link href={`/watch/${firstVideo.id}?list=${playlist.id}`}>
+                <Play className="size-4" fill="currentColor" />
+                Play all
+              </Link>
+            </Button>
           ) : null}
         </div>
       </div>

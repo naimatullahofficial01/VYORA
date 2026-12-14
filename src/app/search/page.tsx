@@ -16,6 +16,7 @@ import {
   type SearchDuration,
   type SearchSort,
 } from "@/lib/queries";
+import { CATEGORIES, isCategorySlug } from "@/lib/categories";
 
 export const metadata: Metadata = {
   title: "Search",
@@ -53,28 +54,41 @@ function summarize(videos: number, channels: number, playlists: number) {
 export default async function SearchPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; sort?: string; duration?: string }>;
+  searchParams: Promise<{ q?: string; sort?: string; duration?: string; category?: string }>;
 }) {
-  const { q, sort: sortParam, duration: durationParam } = await searchParams;
+  const {
+    q,
+    sort: sortParam,
+    duration: durationParam,
+    category: categoryParam,
+  } = await searchParams;
   const query = (q ?? "").trim();
   const sort: SearchSort = isSort(sortParam) ? sortParam : "relevance";
   const duration = isDuration(durationParam) ? durationParam : undefined;
+  const category =
+    categoryParam && isCategorySlug(categoryParam) ? categoryParam : undefined;
 
   const [results, channelResults, playlistResults] = query
     ? await Promise.all([
-        searchVideos(query, { sort, duration, limit: 48 }),
+        searchVideos(query, { sort, duration, category, limit: 48 }),
         searchChannels(query, 6),
         searchPlaylists(query, 6),
       ])
     : [[], [], []];
 
-  function hrefWith(overrides: { sort?: SearchSort; duration?: SearchDuration }) {
+  function hrefWith(overrides: {
+    sort?: SearchSort;
+    duration?: SearchDuration;
+    category?: string;
+  }) {
     const params = new URLSearchParams();
     if (query) params.set("q", query);
     const nextSort = overrides.sort ?? sort;
     const nextDuration = "duration" in overrides ? overrides.duration : duration;
+    const nextCategory = "category" in overrides ? overrides.category : category;
     if (nextSort !== "relevance") params.set("sort", nextSort);
     if (nextDuration) params.set("duration", nextDuration);
+    if (nextCategory) params.set("category", nextCategory);
     const queryString = params.toString();
     return queryString ? `/search?${queryString}` : "/search";
   }
@@ -128,6 +142,34 @@ export default async function SearchPage({
                 href={hrefWith({ duration: option.value })}
                 className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
                   duration === option.value
+                    ? "bg-primary text-primary-foreground"
+                    : "border text-muted-foreground hover:bg-accent hover:text-foreground"
+                }`}
+              >
+                {option.label}
+              </Link>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-xs font-medium text-muted-foreground">
+              Category
+            </span>
+            <Link
+              href={hrefWith({ category: undefined })}
+              className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                !category
+                  ? "bg-primary text-primary-foreground"
+                  : "border text-muted-foreground hover:bg-accent hover:text-foreground"
+              }`}
+            >
+              Any
+            </Link>
+            {CATEGORIES.map((option) => (
+              <Link
+                key={option.slug}
+                href={hrefWith({ category: option.slug })}
+                className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                  category === option.slug
                     ? "bg-primary text-primary-foreground"
                     : "border text-muted-foreground hover:bg-accent hover:text-foreground"
                 }`}

@@ -18,6 +18,7 @@ import {
 import {
   searchChannels,
   searchPlaylists,
+  searchVideos,
 } from "@/lib/queries";
 import { GET as searchGet } from "@/app/api/search/route";
 
@@ -112,6 +113,20 @@ const [video] = await db
   .values({
     channelId: bigChannel.id,
     title: `${token} episode`,
+    category: "music",
+    visibility: "public",
+    status: "ready",
+    provider: "local",
+    publishedAt: new Date(),
+  })
+  .returning();
+
+const [otherCategoryVideo] = await db
+  .insert(videos)
+  .values({
+    channelId: bigChannel.id,
+    title: `${token} tutorial`,
+    category: "technology",
     visibility: "public",
     status: "ready",
     provider: "local",
@@ -205,6 +220,31 @@ const emptyQuery = await searchGet(
   new Request(`${BASE}/api/search?q=`, { headers: { host: "localhost:4000" } }),
 );
 check("search API rejects an empty query", emptyQuery.status === 400, emptyQuery.status);
+
+// ---------- category filter ----------
+const allHits = await searchVideos(token, { limit: 20 });
+check(
+  "search finds both videos before filtering",
+  allHits.some((v) => v.id === video.id) &&
+    allHits.some((v) => v.id === otherCategoryVideo.id),
+  allHits.map((v) => v.id),
+);
+const musicHits = await searchVideos(token, { category: "music", limit: 20 });
+check(
+  "category filter keeps the matching video",
+  musicHits.some((v) => v.id === video.id),
+  musicHits.map((v) => v.id),
+);
+check(
+  "category filter excludes other categories",
+  !musicHits.some((v) => v.id === otherCategoryVideo.id),
+  musicHits.map((v) => v.id),
+);
+check(
+  "category filter scopes every row to the category",
+  musicHits.every((v) => v.category === "music"),
+  musicHits.map((v) => v.category),
+);
 
 // ---------- cleanup ----------
 for (const channel of [bigChannel, smallChannel]) {

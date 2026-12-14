@@ -342,6 +342,7 @@ export type SearchOptions = {
   offset?: number;
   sort?: SearchSort;
   duration?: SearchDuration;
+  category?: string;
 };
 
 export async function searchVideos(
@@ -354,6 +355,7 @@ export async function searchVideos(
   const offset = resolved.offset ?? 0;
   const sort = resolved.sort ?? "newest";
   const duration = resolved.duration;
+  const category = resolved.category;
 
   const term = `%${query}%`;
   const tagTerm = `%${normalizeTag(query) || query}%`;
@@ -382,6 +384,10 @@ export async function searchVideos(
     );
   } else if (duration === "long") {
     filters.push(sql`${videos.durationSeconds} > 1200`);
+  }
+
+  if (category) {
+    filters.push(eq(videos.category, category));
   }
 
   const orderBy =
