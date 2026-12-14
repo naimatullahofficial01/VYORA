@@ -16,6 +16,7 @@ import { channels, videos, videoViews } from "@/lib/db/schema/app-schema";
 import {
   countPublicVideos,
   listCategories,
+  listChannelVideos,
   listPublicVideos,
   listRelatedVideos,
   listTrendingVideos,
@@ -203,6 +204,42 @@ const categories = await listCategories();
 const techRow = categories.find((row) => row.category === "technology");
 check("listCategories includes technology", Boolean(techRow), categories);
 check("technology count excludes the private draft", (techRow?.count ?? 0) >= 1, techRow);
+
+// ---------- channel video sort ----------
+const channelPopular = await listChannelVideos(channel.id, 60, "popular");
+check(
+  "popular sort ranks the most-viewed first",
+  channelPopular[0]?.id === techVideo.id,
+  channelPopular.map((row) => `${row.id}:${row.viewCount}`),
+);
+check(
+  "popular sort excludes private videos",
+  !channelPopular.some((row) => row.id === draftVideo.id),
+  channelPopular.map((row) => row.id),
+);
+const channelLatest = await listChannelVideos(channel.id, 60, "latest");
+check(
+  "latest sort returns the same visible set",
+  channelLatest.length === channelPopular.length,
+  [channelLatest.length, channelPopular.length],
+);
+const channelOldest = await listChannelVideos(channel.id, 60, "oldest");
+check(
+  "oldest sort returns the same visible set",
+  channelOldest.length === channelLatest.length &&
+    channelOldest.every((row) =>
+      channelLatest.some((latest) => latest.id === row.id),
+    ),
+  channelOldest.map((row) => row.id),
+);
+const oldestTimes = channelOldest.map((row) =>
+  row.publishedAt ? new Date(row.publishedAt).getTime() : 0,
+);
+check(
+  "oldest sort is ordered by ascending publish time",
+  oldestTimes.every((time, index) => index === 0 || oldestTimes[index - 1] <= time),
+  oldestTimes,
+);
 
 // ---------- trending ----------
 const trending = await listTrendingVideos(7, 24);

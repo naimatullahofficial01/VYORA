@@ -199,13 +199,31 @@ export async function listRelatedVideos(
     .limit(limit);
 }
 
-export async function listChannelVideos(channelId: string, limit = 50) {
+export type ChannelVideoSort = "latest" | "popular" | "oldest";
+
+export async function listChannelVideos(
+  channelId: string,
+  limit = 50,
+  sort: ChannelVideoSort = "latest",
+) {
+  const orderBy =
+    sort === "popular"
+      ? [
+          desc(
+            sql`(select count(*)::int from ${videoViews} where ${videoViews.videoId} = ${videosIdRef})`,
+          ),
+          desc(videos.publishedAt),
+        ]
+      : sort === "oldest"
+        ? [asc(videos.publishedAt)]
+        : [desc(videos.publishedAt)];
+
   return db
     .select(publicVideoSelect)
     .from(videos)
     .innerJoin(channels, eq(videos.channelId, channels.id))
     .where(and(eq(videos.channelId, channelId), eq(videos.visibility, "public")))
-    .orderBy(desc(videos.publishedAt))
+    .orderBy(...orderBy)
     .limit(limit);
 }
 

@@ -21,6 +21,7 @@ import {
   listChannelVideos,
   listPublicChannelPlaylists,
   listPublicChannelSeries,
+  type ChannelVideoSort,
 } from "@/lib/queries";
 import { getSiteUrl } from "@/lib/site-url";
 
@@ -73,11 +74,13 @@ export default async function ChannelPage({
   searchParams,
 }: {
   params: Promise<{ handle: string }>;
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<{ tab?: string; sort?: string }>;
 }) {
   const { handle } = await params;
-  const { tab } = await searchParams;
+  const { tab, sort: sortParam } = await searchParams;
   const activeTab = tab === "about" ? "about" : "videos";
+  const sort: ChannelVideoSort =
+    sortParam === "popular" || sortParam === "oldest" ? sortParam : "latest";
 
   const channel = await db.query.channels.findFirst({
     where: eq(channels.handle, handle),
@@ -88,7 +91,7 @@ export default async function ChannelPage({
   const isOwner = session?.user.id === channel.userId;
   const [rows, subscriberCount, subscribed, playlists, seriesRows] =
     await Promise.all([
-      listChannelVideos(channel.id, 60),
+      listChannelVideos(channel.id, 60, sort),
       countSubscribers(channel.id),
       session ? isSubscribed(session.user.id, channel.id) : Promise.resolve(false),
       listPublicChannelPlaylists(channel.id),
@@ -220,7 +223,32 @@ export default async function ChannelPage({
         </div>
       ) : (
         <>
-      <h2 className="mt-10 text-lg font-semibold tracking-tight">Videos</h2>
+      <div className="mt-10 flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-lg font-semibold tracking-tight">Videos</h2>
+        <div className="flex items-center gap-1.5">
+          {(
+            [
+              { value: "latest", label: "Latest" },
+              { value: "popular", label: "Popular" },
+              { value: "oldest", label: "Oldest" },
+            ] as const
+          ).map((option) => (
+            <Link
+              key={option.value}
+              href={`/channel/${channel.handle}${
+                option.value === "latest" ? "" : `?sort=${option.value}`
+              }`}
+              className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                sort === option.value
+                  ? "bg-primary text-primary-foreground"
+                  : "border text-muted-foreground hover:bg-accent hover:text-foreground"
+              }`}
+            >
+              {option.label}
+            </Link>
+          ))}
+        </div>
+      </div>
 
       {rows.length === 0 ? (
         <Empty className="mt-6 border border-dashed">
